@@ -54,6 +54,13 @@
   <footer class="site-footer" id="site-footer"></footer>
 
   <script src="layout.js"></script>
+  <!-- Supabase: the client library from a CDN (pinned to one version), then our
+       shared client in supabase.js. "integrity" makes the browser refuse the file if
+       its contents ever change; "crossorigin" is required for that check to work. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"
+          integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"
+          crossorigin="anonymous"></script>
+  <script src="supabase.js"></script>
 
 </body>
 </html>
