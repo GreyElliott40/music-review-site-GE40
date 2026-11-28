@@ -105,6 +105,15 @@
       <p class="form-message" id="username-message" aria-live="polite"></p>
     </form>
 
+    <!-- ADD REVIEWS FROM THIS BROWSER: shown once after logging in, if this
+         browser has reviews from before accounts. The browser copy is kept. -->
+    <div class="auth-form" id="import-panel" hidden>
+      <p id="import-panel-text"></p>
+      <button type="button" class="button button-primary" id="import-yes">Add them to my account</button>
+      <button type="button" class="button button-plain" id="import-later">Not now</button>
+      <p class="form-message" id="import-panel-message" aria-live="polite"></p>
+    </div>
+
     <!-- ALREADY SIGNED IN -->
     <div class="auth-form" id="signed-in-panel" hidden>
       <p id="signed-in-text"></p>
@@ -122,6 +131,7 @@
           crossorigin="anonymous"></script>
   <script src="supabase.js"></script>
   <script src="auth.js"></script>
+  <script src="reviews.js"></script>
   <script src="login.js"></script>
 
 </body>

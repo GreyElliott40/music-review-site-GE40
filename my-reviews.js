@@ -1,14 +1,21 @@
 /* ============================================================
    my-reviews.js — the My reviews page (my-reviews.html).
-   Reads every review from localStorage with loadAllReviews() (reviews.js),
-   shows stats, a rating histogram, and a sortable, filterable grid of cards.
-   This page makes NO MusicBrainz requests and never writes to storage.
+   Reads the signed-in user's reviews from the database with loadAllReviews()
+   (reviews.js), and shows stats, a rating histogram, and a sortable, filterable
+   grid of cards. Signed out, it asks you to log in. If this browser still has
+   reviews from before accounts, it offers to add them to your account.
+   This page makes NO MusicBrainz requests.
    ============================================================ */
 
 
 /* ---------- 1. Page parts and constants ---------- */
 const statusMessage = document.getElementById("status-message");
 const emptyState = document.getElementById("empty-state");
+const signedOutPanel = document.getElementById("signed-out");
+const importBar = document.getElementById("import-bar");
+const importText = document.getElementById("import-text");
+const importButton = document.getElementById("import-button");
+const importMessage = document.getElementById("import-message");
 const statsSection = document.getElementById("stats");
 const statCount = document.getElementById("stat-count");
 const statAverage = document.getElementById("stat-average");
@@ -77,15 +84,13 @@ function showViewInControls() {
 
 
 /* ---------- 3. Reading the reviews ----------
-   Returns a list of reviews, or null if storage is blocked or the data is damaged.
-   Object.values turns { id1: review1, id2: review2 } into [review1, review2].
-   Entries that aren't proper reviews are skipped, not deleted. */
-function readReviews() {
-  const stored = loadAllReviews();
-  if (stored === null) {
-    return null;
-  }
-  return Object.values(stored).filter(function (review) {
+   accountReviews: the object loadAllReviews() returned ({ albumId: review }),
+   kept so the "add reviews from this browser" bar can compare against it.
+   Object.values turns { id1: review1, id2: review2 } into [review1, review2]. */
+let accountReviews = {};
+
+function toList(reviewsObject) {
+  return Object.values(reviewsObject).filter(function (review) {
     return review !== null && typeof review === "object" &&
            Boolean(review.albumId) && typeof review.rating === "number";
   });
@@ -411,23 +416,85 @@ clearFiltersButton.addEventListener("click", function () {
 });
 
 
-/* ---------- 9. Load the page ---------- */
-function loadPage() {
-  const reviews = readReviews();
+/* ---------- 9. Reviews saved in this browser before accounts ----------
+   If there are any that aren't in your account yet, show a bar offering to add
+   them. Adding them copies them; the browser copy is never changed or deleted. */
+function showImportBar() {
+  const local = loadLocalReviews(); // reviews.js, read-only
+  const plan = local ? planImport(local, accountReviews) : null;
+  const count = plan ? plan.add.length + plan.update.length : 0;
+  importBar.hidden = count === 0;
+  if (count > 0) {
+    importText.textContent = `This browser has ${count} ${count === 1 ? "review" : "reviews"} from before you had an account ` +
+                             "that aren't in your account yet. The copy in this browser stays as a backup.";
+  }
+}
 
-  if (reviews === null) {
-    statusMessage.textContent = "Your saved reviews couldn't be read. Private browsing or strict browser settings can block them, or the saved data may be damaged. Nothing has been changed or deleted.";
-    statusMessage.classList.add("error");
-    emptyState.hidden = true;
-    statsSection.hidden = true;
-    controlsSection.hidden = true;
-    noMatches.hidden = true;
-    resultsCount.textContent = "";
-    reviewGrid.innerHTML = "";
+importButton.addEventListener("click", async function () {
+  importButton.disabled = true;
+  importButton.textContent = "Adding...";
+  const result = await importLocalReviews(); // reviews.js
+  importButton.disabled = false;
+  importButton.textContent = "Add them to my account";
+  if (result === null) {
+    importMessage.textContent = "Couldn't add them. " + lastReviewsError;
+    importMessage.className = "form-message error";
+    return;
+  }
+  await loadPage();
+  importMessage.textContent = `Added ${result.added + result.updated} ✓`;
+  importMessage.className = "form-message success";
+});
+
+
+/* ---------- 10. Load the page ---------- */
+function hideEverything() {
+  signedOutPanel.hidden = true;
+  importBar.hidden = true;
+  emptyState.hidden = true;
+  statsSection.hidden = true;
+  controlsSection.hidden = true;
+  noMatches.hidden = true;
+  resultsCount.textContent = "";
+  reviewGrid.innerHTML = "";
+}
+
+function setStatus(text, isError) {
+  statusMessage.textContent = text;
+  statusMessage.classList.toggle("error", Boolean(isError));
+}
+
+async function loadPage() {
+  await authReady; // auth.js: wait until we know who's signed in
+
+  if (!currentUser) {
+    hideEverything();
+    setStatus("");
+    signedOutPanel.hidden = false;
+    const local = loadLocalReviews();
+    const localCount = local ? Object.keys(local).length : 0;
+    const note = document.getElementById("signed-out-local-note");
+    note.hidden = localCount === 0;
+    note.textContent = `This browser has ${localCount} ${localCount === 1 ? "review" : "reviews"} from before accounts. ` +
+                       "After you log in, you can add them to your account.";
     return;
   }
 
-  allReviews = reviews;
+  signedOutPanel.hidden = true;
+  if (allReviews.length === 0) {
+    setStatus("Loading your reviews...");
+  }
+  const stored = await loadAllReviews(); // reviews.js
+  if (stored === null) {
+    hideEverything();
+    setStatus("Your reviews couldn't be loaded. " + lastReviewsError, true);
+    return;
+  }
+  setStatus("");
+
+  accountReviews = stored;
+  allReviews = toList(stored);
+  showImportBar();
   const hasReviews = allReviews.length > 0;
   emptyState.hidden = hasReviews;
   statsSection.hidden = !hasReviews;
@@ -456,4 +523,10 @@ window.addEventListener("pageshow", function (event) {
   if (event.persisted) {
     loadPage();
   }
+});
+
+// Logged in or out from the header menu (or another tab): reload the list.
+document.addEventListener("authchange", function () {
+  allReviews = [];
+  loadPage();
 });

@@ -27,8 +27,23 @@
 
     <h1 class="page-title">My reviews</h1>
 
-    <!-- Error message if saved reviews can't be read. -->
+    <!-- "Loading your reviews...", or an error message. -->
     <p class="status-message" id="status-message" aria-live="polite"></p>
+
+    <!-- Signed out: you need an account to have reviews. -->
+    <div class="empty-state" id="signed-out" hidden>
+      <p>Log in to see your reviews.</p>
+      <p class="local-note" id="signed-out-local-note" hidden></p>
+      <a class="button button-primary" href="login.html?next=my-reviews.html">Log in</a>
+      <a class="button button-plain" href="login.html?mode=signup&amp;next=my-reviews.html">Create an account</a>
+    </div>
+
+    <!-- Reviews saved in this browser before accounts existed, not yet in the account. -->
+    <div class="import-bar" id="import-bar" hidden>
+      <p id="import-text"></p>
+      <button type="button" class="button button-primary" id="import-button">Add them to my account</button>
+      <p class="form-message" id="import-message" aria-live="polite"></p>
+    </div>
 
     <!-- No reviews yet. -->
     <div class="empty-state" id="empty-state" hidden>

@@ -1176,6 +1176,45 @@ a.button {
 }
 
 
+/* ---------- 12b. Reviews in the database (album page, My reviews) ---------- */
+
+/* Album page, signed out: "Log in to rate, like and review this album." */
+.review-login {
+  padding: 8px 0 4px;
+}
+
+.review-login p {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+}
+
+.review-login .button,
+.empty-state .button {
+  margin: 0 6px 6px 0;
+}
+
+/* My reviews: "This browser has 12 reviews from before you had an account..." */
+.import-bar {
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.import-bar p {
+  margin: 0 0 12px;
+}
+
+.import-bar .form-message {
+  margin: 10px 0 0;
+}
+
+.local-note {
+  font-size: 0.9rem;
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */

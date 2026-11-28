@@ -3,7 +3,8 @@
    Shows one form at a time (?mode=login | signup | forgot | username) and
    talks to Supabase Auth. Uses helpers from auth.js: authReady, currentUser,
    loadProfile, refreshProfile, signOut, getSiteUrl, describeAuthError,
-   isNetworkError, NETWORK_MESSAGE.
+   isNetworkError, NETWORK_MESSAGE. After you log in, it offers (once) to add
+   reviews saved in this browser to your account (reviews.js).
    ============================================================ */
 
 
@@ -17,6 +18,7 @@ const forgotForm = document.getElementById("forgot-form");
 const usernameForm = document.getElementById("username-form");
 const signedInPanel = document.getElementById("signed-in-panel");
 const resendButton = document.getElementById("resend-button");
+const importPanel = document.getElementById("import-panel");
 
 const FORMS = { login: loginForm, signup: signupForm, forgot: forgotForm, username: usernameForm };
 const TITLES = { login: "Log in", signup: "Create an account", forgot: "Reset your password", username: "Choose a username" };
@@ -71,6 +73,7 @@ function showMode(newMode) {
     FORMS[name].hidden = name !== mode;
   }
   signedInPanel.hidden = true;
+  importPanel.hidden = true;
   authTabs.hidden = !(mode === "login" || mode === "signup");
   for (const tab of authTabs.querySelectorAll(".auth-tab")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
@@ -89,6 +92,7 @@ function showSignedIn(profile) {
     FORMS[name].hidden = true;
   }
   authTabs.hidden = true;
+  importPanel.hidden = true;
   signedInPanel.hidden = false;
   authTitle.textContent = "You're logged in";
   document.getElementById("signed-in-text").textContent =
@@ -164,6 +168,68 @@ watchUsername(document.getElementById("signup-username"), document.getElementByI
 watchUsername(document.getElementById("username-input"), document.getElementById("username-input-status"));
 
 
+/* ---------- 4b. Reviews saved in this browser before accounts ----------
+   Right after logging in, if this browser has old reviews that aren't in your
+   account, ask once: "Add them?" Yes copies them in (the browser copy stays as a
+   backup); "Not now" remembers the answer (My reviews still offers it later).
+   then() runs when we're done: it goes on to the next page. */
+async function offerImport(then) {
+  const local = loadLocalReviews(); // reviews.js, read-only
+  if (!local || Object.keys(local).length === 0 || getImportChoice() !== null) {
+    return then();
+  }
+  const account = await loadAllReviews();
+  if (account === null) {
+    return then(); // can't compare right now; My reviews will offer it later
+  }
+  const plan = planImport(local, account);
+  const count = plan.add.length + plan.update.length;
+  if (count === 0) {
+    setImportChoice("done");
+    return then();
+  }
+
+  for (const name in FORMS) {
+    FORMS[name].hidden = true;
+  }
+  authTabs.hidden = true;
+  signedInPanel.hidden = true;
+  importPanel.hidden = false;
+  authTitle.textContent = "Add your earlier reviews?";
+  document.getElementById("import-panel-text").textContent =
+    `This browser has ${count} ${count === 1 ? "review" : "reviews"} you saved before you had an account. ` +
+    "Add them to your account so they're on every device? The copy in this browser stays as a backup.";
+
+  const yes = document.getElementById("import-yes");
+  const later = document.getElementById("import-later");
+  const message = document.getElementById("import-panel-message");
+
+  yes.onclick = async function () {
+    yes.disabled = true;
+    later.disabled = true;
+    yes.textContent = "Adding...";
+    const result = await importLocalReviews(); // reviews.js
+    yes.disabled = false;
+    later.disabled = false;
+    yes.textContent = "Add them to my account";
+    if (result === null) {
+      setMessage(message, "Couldn't add them. " + lastReviewsError + " You can try again, or later from My reviews.", "error");
+      return;
+    }
+    setMessage(message, `Added ${result.added + result.updated} ${result.added + result.updated === 1 ? "review" : "reviews"} ✓`, "success");
+    setTimeout(then, 1200);
+  };
+  later.onclick = function () {
+    setImportChoice("later");
+    then();
+  };
+}
+
+function goToNextPage() {
+  window.location.href = nextPage;
+}
+
+
 /* ---------- 5. Log in ---------- */
 loginForm.addEventListener("submit", async function (event) {
   event.preventDefault(); // stop the browser from reloading the page
@@ -185,12 +251,13 @@ loginForm.addEventListener("submit", async function (event) {
   }
 
   setMessage(message, "Logged in ✓", "success");
-  const profile = await loadProfile(data.user.id); // auth.js
+  currentUser = data.user;                // auth.js would set this a moment later; we need it now
+  const profile = await refreshProfile(); // auth.js: loads the profile and updates the header
   if (!profileLoadFailed && !(profile && profile.username)) {
     showMode("username"); // no username yet: pick one first
     return;
   }
-  window.location.href = nextPage;
+  offerImport(goToNextPage);
 });
 
 // "Resend the confirmation email" (shown after "Please confirm your email first").
@@ -326,7 +393,7 @@ usernameForm.addEventListener("submit", async function (event) {
     return;
   }
   await refreshProfile(); // auth.js: updates the header
-  window.location.href = nextPage;
+  offerImport(goToNextPage);
 });
 
 
@@ -369,6 +436,8 @@ authReady.then(function (state) {
   if (!profileLoadFailed && !(state.profile && state.profile.username)) {
     showMode("username");
   } else {
-    showSignedIn(state.profile);
+    offerImport(function () {
+      showSignedIn(state.profile);
+    });
   }
 });
