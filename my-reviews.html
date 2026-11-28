@@ -105,6 +105,13 @@
   <!-- Shared code first (header/footer, MusicBrainz helpers, reviews), then this page's script.
        musicbrainz.js is only used for its helpers (fixCapitalization, covers); no requests. -->
   <script src="layout.js"></script>
+  <!-- Supabase: the client library from a CDN (pinned to one version), then our
+       shared client in supabase.js. "integrity" makes the browser refuse the file if
+       its contents ever change; "crossorigin" is required for that check to work. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"
+          integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"
+          crossorigin="anonymous"></script>
+  <script src="supabase.js"></script>
   <script src="musicbrainz.js"></script>
   <script src="reviews.js"></script>
   <script src="my-reviews.js"></script>

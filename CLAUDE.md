@@ -21,6 +21,14 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - **Accounts and saved reviews:** Supabase, starting in Milestone 2
 - **Hosting:** GitHub Pages for now, possibly Vercel later
 
+## Supabase
+- Project URL: https://pleyxkcbtjneanhzocug.supabase.co
+- The code contains ONLY the publishable key (`sb_publishable_...`, in `supabase.js`). It's meant to be public: every visitor's browser needs it, it only grants what an anonymous visitor may do, and what that is gets decided by Row Level Security policies, not by the key.
+- NEVER ask Grey for, write, or commit the secret key (`sb_secret_...`) or the database password. They bypass Row Level Security. Nothing in this project should ever need them.
+- Row Level Security must be ON for every table before anything reads or writes it. Any new table needs `enable row level security` and its own policies in the same change.
+- The schema lives in `supabase/schema.sql` (safe to re-run). Grey runs it by hand in the Supabase dashboard: SQL Editor → New query → paste → Run. The last query shows `rls_enabled = true` and 4 policies for each table.
+- Free tier: a project pauses after about a week with no activity, and then every request fails (the API answers HTTP 521 "Web server is down"). Fix: open the project in the Supabase dashboard and click Restore; data is kept. It was paused on 2026-11-28 and answered again later that day.
+
 ## Roadmap
 ### Milestone 1: Static prototype (no accounts)
 - [x] Basic page layout and styling (header, search bar, results area)
@@ -31,7 +39,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - [x] Deploy to GitHub Pages
 
 ### Milestone 2: Real accounts and a database
-- [ ] Set up a Supabase project
+- [x] Set up a Supabase project
 - [ ] Sign up and log in
 - [ ] Save reviews to the database instead of localStorage
 - [ ] Public profile pages
@@ -60,7 +68,10 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - My reviews page done: `my-reviews.html` + `my-reviews.js`. Reads only `loadAllReviews()`; makes no MusicBrainz requests and never writes to storage. Stats bar (albums, average rating, liked) and a 10-bar half-star histogram, both for all reviews; unrated entries (heart-only or text-only) count as albums but not toward the average or histogram, show no stars on their card, go last in Highest/Lowest rated, and are hidden by any minimum-rating filter. Cards: cover (or "No cover"), title via `fixCapitalization()`, artist, year (hidden if ""), stars via `createStarDisplay()`, heart if liked, first ~150 characters of the text with Read more / Show less, review date; cover and title link to `album.html?id=...`. Controls: text filter (title/artist, ignores accents and case), sort (recent, highest, lowest, artist A–Z ignoring a leading "The", release year newest first), minimum rating (half steps), Liked only. Sort and filters live in the address (`?sort=&liked=1&min=&q=`; defaults are left out). Empty state, "No reviews match these filters" + Clear filters (keeps the sort), and an error message if storage can't be read. Reloads the list when you come Back from editing a review.
 - Site name: Flipside
 - Milestone 1 is done.
-- Next step: Milestone 2, item 1 (set up a Supabase project). Reminder: reviews saved while opening the files locally won't show on the deployed site (different address, separate localStorage).
+- Supabase connected (Milestone 2 item 1): every page loads the Supabase JS library from jsDelivr, pinned to `@supabase/supabase-js@2.119.0` with a Subresource Integrity hash (so a changed CDN file is refused), then `supabase.js`, which creates the one shared client `supabaseClient` (named so it doesn't clash with the library's global `supabase`). If the library fails to load, `supabaseClient` is `null` and the site works as before. Nothing uses the client yet; reviews still save only to localStorage (moving them is item 3). To upgrade the library, change the version AND recompute the integrity hash (sha384 of the exact file).
+- Database (`supabase/schema.sql`): `profiles` (id = auth user id, username unique and `^[a-z0-9_]{3,20}$`, display_name ≤ 50 chars, created_at; one row is created automatically at sign-up by the `on_auth_user_created` trigger, with username still empty) and `reviews` (id, user_id → profiles, album_id uuid, title, artist, year 4 digits or null, cover_url only from coverartarchive.org, rating null or 0.5–5 in half steps, liked, text ≤ 1000 chars, created_at, updated_at set by a trigger; unique per user + album; must have a rating, a heart or text). RLS on both: anyone reads, only the signed-in owner inserts/updates/deletes their rows; visitors get read-only permissions and nobody gets TRUNCATE. Mapping from localStorage for item 3: rating 0 → null, year "" → null, coverUrl → cover_url, albumId → album_id, savedAt → created_at/updated_at. Tested against a local Postgres 16 set up like Supabase (42 checks), not yet run on the real project as of 2026-11-28.
+- `connection-test.html` is a TEMPORARY, unlinked page that reads the reviews table and shows "Connected to Supabase ✓" or the exact error, then checks that a signed-out write is refused. DELETE IT during Milestone 2 item 2.
+- Next step: Milestone 2, item 2 (sign up and log in). Delete `connection-test.html` as part of it. Reminder: reviews saved while opening the files locally won't show on the deployed site (different address, separate localStorage).
 
 ## Decisions log
 - Plain HTML/CSS/JS first so Grey learns the fundamentals before using a framework.
@@ -77,3 +88,5 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - The header and footer live in one shared script (`layout.js`) instead of being copied into every page. Tradeoff accepted: they're built by JavaScript, so they appear a moment after the page (the header's height is reserved so nothing jumps). (Grey's choice.)
 - My reviews' "Artist A–Z" ignores a leading "The" ("The Beatles" under B), like music apps.
 - The site was renamed from "Spin" to "Flipside" (Grey's choice), but the localStorage key stays `spin-reviews` on purpose: renaming the key would make every saved review disappear. The repo name and file names also stay as they are, since renaming the repo would change the GitHub Pages URL.
+- Supabase JS is loaded from a CDN with a `<script>` tag (no npm, no build tools), pinned to an exact version with an integrity hash, rather than an unpinned "@2" that could change under us.
+- The database stores "no rating" as NULL and an unknown year as NULL (localStorage uses 0 and ""), so the database's checks can be strict: a rating is always 0.5–5 when present.
