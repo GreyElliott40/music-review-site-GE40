@@ -27,6 +27,8 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - NEVER ask Grey for, write, or commit the secret key (`sb_secret_...`) or the database password. They bypass Row Level Security. Nothing in this project should ever need them.
 - Row Level Security must be ON for every table before anything reads or writes it. Any new table needs `enable row level security` and its own policies in the same change.
 - The schema lives in `supabase/schema.sql` (safe to re-run). Grey runs it by hand in the Supabase dashboard: SQL Editor → New query → paste → Run. The last query shows `rls_enabled = true` and 4 policies for each table.
+- Auth settings (dashboard → Authentication → URL Configuration): Site URL `https://greyelliott40.github.io/music-review-site-GE40/`, Redirect URLs include `https://greyelliott40.github.io/music-review-site-GE40/**`. Email provider on, "Confirm email" on. Without the Site URL / redirect URL, confirmation and reset emails point to localhost.
+- Supabase's built-in email sender only allows a few emails per hour (meant for testing). If confirmation or reset emails stop arriving, wait, or connect a custom SMTP service later (Authentication → Emails → SMTP Settings).
 - Free tier: a project pauses after about a week with no activity, and then every request fails (the API answers HTTP 521 "Web server is down"). Fix: open the project in the Supabase dashboard and click Restore; data is kept. It was paused on 2026-11-28 and answered again later that day.
 
 ## Roadmap
@@ -40,7 +42,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
 
 ### Milestone 2: Real accounts and a database
 - [x] Set up a Supabase project
-- [ ] Sign up and log in
+- [x] Sign up and log in
 - [ ] Save reviews to the database instead of localStorage
 - [ ] Public profile pages
 
@@ -69,9 +71,16 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - Site name: Flipside
 - Milestone 1 is done.
 - Supabase connected (Milestone 2 item 1): every page loads the Supabase JS library from jsDelivr, pinned to `@supabase/supabase-js@2.119.0` with a Subresource Integrity hash (so a changed CDN file is refused), then `supabase.js`, which creates the one shared client `supabaseClient` (named so it doesn't clash with the library's global `supabase`). If the library fails to load, `supabaseClient` is `null` and the site works as before. Nothing uses the client yet; reviews still save only to localStorage (moving them is item 3). To upgrade the library, change the version AND recompute the integrity hash (sha384 of the exact file).
-- Database (`supabase/schema.sql`): `profiles` (id = auth user id, username unique and `^[a-z0-9_]{3,20}$`, display_name ≤ 50 chars, created_at; one row is created automatically at sign-up by the `on_auth_user_created` trigger, with username still empty) and `reviews` (id, user_id → profiles, album_id uuid, title, artist, year 4 digits or null, cover_url only from coverartarchive.org, rating null or 0.5–5 in half steps, liked, text ≤ 1000 chars, created_at, updated_at set by a trigger; unique per user + album; must have a rating, a heart or text). RLS on both: anyone reads, only the signed-in owner inserts/updates/deletes their rows; visitors get read-only permissions and nobody gets TRUNCATE. Mapping from localStorage for item 3: rating 0 → null, year "" → null, coverUrl → cover_url, albumId → album_id, savedAt → created_at/updated_at. Tested against a local Postgres 16 set up like Supabase (42 checks), not yet run on the real project as of 2026-11-28.
-- `connection-test.html` is a TEMPORARY, unlinked page that reads the reviews table and shows "Connected to Supabase ✓" or the exact error, then checks that a signed-out write is refused. DELETE IT during Milestone 2 item 2.
-- Next step: Milestone 2, item 2 (sign up and log in). Delete `connection-test.html` as part of it. Reminder: reviews saved while opening the files locally won't show on the deployed site (different address, separate localStorage).
+- Database (`supabase/schema.sql`): `profiles` (id = auth user id, username unique and `^[a-z0-9_]{3,20}$`, display_name ≤ 50 chars, created_at; one row is created automatically at sign-up by the `on_auth_user_created` trigger, with username still empty) and `reviews` (id, user_id → profiles, album_id uuid, title, artist, year 4 digits or null, cover_url only from coverartarchive.org, rating null or 0.5–5 in half steps, liked, text ≤ 1000 chars, created_at, updated_at set by a trigger; unique per user + album; must have a rating, a heart or text). RLS on both: anyone reads, only the signed-in owner inserts/updates/deletes their rows; visitors get read-only permissions and nobody gets TRUNCATE. Mapping from localStorage for item 3: rating 0 → null, year "" → null, coverUrl → cover_url, albumId → album_id, savedAt → created_at/updated_at. Tested against a local Postgres 16 set up like Supabase (42 checks). Run on the real project on 2026-11-28 (item 1 version).
+- Accounts (Milestone 2 item 2): email + password with email confirmation, through Supabase Auth.
+  - `auth.js` (loaded after `supabase.js` on every page, before the page script): `authReady` (Promise → `{ user, profile }`), `currentUser`, `currentProfile`, `loadProfile()`, `refreshProfile()`, `signOut()`, `getSiteUrl(page)` (full address of a page on this site, used for email links), `describeAuthError()`, `isNetworkError()`. It fills the header's `#auth-area` (layout.js adds the empty span): "Log in" (→ `login.html?next=<this page>`) when signed out; when signed in, a `<details>` menu with a round initial, "@username", "Signed in as @username" and Log out (plus "Choose a username" if there's none). On phones (≤480px) only the initial shows; ≤420px also hides the "Search" nav link (the logo goes to the same page).
+  - `login.html` + `login.js`: one form at a time via `?mode=` (login, signup, forgot, username). Sign-up asks for username (live "available ✓ / taken" check against `profiles`, lowercased as you type), email, password (8+ characters). The username is sent as user metadata and saved by the sign-up trigger. `?next=` (only `something.html?...` pages of this site; anything else → index.html) says where to go after log-in. Handles unconfirmed email (with "Resend"), wrong password, existing email, expired email links, and Supabase being unreachable.
+  - `reset-password.html` + `reset-password.js`: where the reset email lands; sets a new password with `updateUser()`.
+  - `supabase.js` keeps `urlHashAtLoad` (the `#...` part of the address from email links) because the client clears it.
+  - All user-written text (usernames now, reviews from item 3) goes into the page with `textContent`, never `innerHTML`.
+  - `connection-test.html` (temporary, from item 1) was deleted.
+- Search box fix: `.search-form input` has `min-width: 0`; before, the Search button stuck out past the screen on 320px phones.
+- Next step: Milestone 2, item 3 (save reviews to the database). Reminder: reviews saved while opening the files locally won't show on the deployed site (different address, separate localStorage).
 
 ## Decisions log
 - Plain HTML/CSS/JS first so Grey learns the fundamentals before using a framework.
@@ -90,3 +99,4 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - The site was renamed from "Spin" to "Flipside" (Grey's choice), but the localStorage key stays `spin-reviews` on purpose: renaming the key would make every saved review disappear. The repo name and file names also stay as they are, since renaming the repo would change the GitHub Pages URL.
 - Supabase JS is loaded from a CDN with a `<script>` tag (no npm, no build tools), pinned to an exact version with an integrity hash, rather than an unpinned "@2" that could change under us.
 - The database stores "no rating" as NULL and an unknown year as NULL (localStorage uses 0 and ""), so the database's checks can be strict: a rating is always 0.5–5 when present.
+- Accounts use email + password with email confirmation required; the username is chosen on the sign-up form (checked live, saved by the sign-up trigger), with a "choose a username" step as a fallback if it was taken in the meantime. (Grey's choices.)

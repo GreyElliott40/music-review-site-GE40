@@ -21,6 +21,12 @@ const SUPABASE_URL = "https://pleyxkcbtjneanhzocug.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3Kf0h5Yxq9m0c03Zq0dLfA_oq69aXtc";
 
 
+// Links in Supabase emails (confirm email, reset password) bring the result after
+// a "#" in the address, including errors like an expired link. The client reads it
+// and then removes it, so keep a copy for login.js and reset-password.js.
+const urlHashAtLoad = window.location.hash;
+
+
 // The CDN library creates a global named "supabase", so our client gets a
 // different name ("supabaseClient") to avoid clashing with it.
 // If the library didn't load (CDN down, blocked by an extension...), the client
