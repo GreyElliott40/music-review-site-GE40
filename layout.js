@@ -9,6 +9,7 @@
 
 
 // The links in the header, in order. Add a page here and it appears everywhere.
+// The account part ("Log in" or the @username menu) is filled in by auth.js.
 const NAV_LINKS = [
   { href: "index.html", label: "Search" },
   { href: "my-reviews.html", label: "My reviews" },
@@ -32,7 +33,7 @@ function fillHeader() {
   let navLinks = "";
   for (const link of NAV_LINKS) {
     const current = link.href === currentPage ? ' aria-current="page"' : "";
-    navLinks += `<a href="${link.href}"${current}>${link.label}</a>`;
+    navLinks += `<a class="nav-link" href="${link.href}"${current}>${link.label}</a>`;
   }
 
   // innerHTML is fine here because every bit of this text is ours. Never use it
@@ -43,7 +44,7 @@ function fillHeader() {
         <!-- alt="" because the icon is decoration: the name right after it says it all. -->
         <img class="logo-icon" src="favicon.svg" alt="" width="24" height="24">Flipside
       </a>
-      <nav>${navLinks}</nav>
+      <nav>${navLinks}<span class="auth-area" id="auth-area"></span></nav>
     </div>`;
 }
 

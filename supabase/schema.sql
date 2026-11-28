@@ -3,6 +3,9 @@
 -- Paste all of this into Supabase → SQL Editor → New query → Run.
 -- Safe to run more than once: it only creates what's missing and replaces
 -- the functions, triggers and policies with the versions below.
+-- Changes:
+--   item 1: profiles, reviews, RLS, triggers
+--   item 2: the sign-up trigger saves the username chosen on the sign-up form
 --
 -- Tables:
 --   profiles  one row per user, created automatically at sign-up
@@ -93,14 +96,29 @@ create trigger reviews_set_updated_at
 -- ---------- create a profile at sign-up ----------
 -- Runs whenever Supabase Auth adds a user. "security definer" lets it insert into
 -- profiles even though the new user isn't signed in yet.
+-- The sign-up form sends the chosen username along with the sign-up
+-- (raw_user_meta_data.username). It's saved if it has the right format and is
+-- still free. If not (someone took it a moment earlier), the profile is created
+-- without a username and the site asks for one after the first log-in.
+-- Sign-up itself never fails because of the username.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  wanted text := lower(new.raw_user_meta_data ->> 'username');
 begin
-  insert into public.profiles (id) values (new.id);
+  if wanted ~ '^[a-z0-9_]{3,20}$' then
+    begin
+      insert into public.profiles (id, username) values (new.id, wanted);
+      return new;
+    exception when unique_violation then
+      -- Username taken: fall through and create the profile without one.
+    end;
+  end if;
+  insert into public.profiles (id) values (new.id) on conflict (id) do nothing;
   return new;
 end;
 $$;

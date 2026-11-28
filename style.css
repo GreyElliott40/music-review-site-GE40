@@ -139,6 +139,120 @@ nav a:hover {
   color: var(--text);
 }
 
+/* The nav stays on one line; phones get a tighter version (section 13). */
+nav {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* ---- Account area at the end of the nav (filled in by auth.js) ---- */
+.auth-area {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 20px;
+}
+
+/* "Log in" stands out from the other links. */
+nav a.auth-link {
+  margin-left: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The @username menu. <details> opens and closes by itself; position: relative
+   lets the panel be placed just below it. */
+.account-menu {
+  position: relative;
+}
+
+.account-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  list-style: none;          /* hide the default ▸ triangle... */
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.account-menu summary::-webkit-details-marker {
+  display: none;             /* ...including in Safari */
+}
+
+/* Long usernames are cut off with "…" instead of pushing the header wider. */
+.account-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-caret {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Round initial, like a tiny profile picture. */
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0b1014;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.account-menu-label {
+  margin: 0;
+  padding: 8px 10px 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 12px);
+  z-index: 10;               /* above the page content */
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+nav .account-menu-panel a,
+.account-menu-panel button {
+  margin: 0;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+nav .account-menu-panel a:hover,
+.account-menu-panel button:hover {
+  background: var(--bg);
+}
+
 /* The current page's link (layout.js marks it with aria-current="page"). */
 nav a[aria-current="page"] {
   color: var(--text);
@@ -175,6 +289,7 @@ nav a[aria-current="page"] {
 
 .search-form input {
   flex: 1;  /* input stretches to fill the row; button keeps its natural size */
+  min-width: 0;  /* text boxes have a built-in minimum width; without this the button gets pushed off small phones */
   padding: 12px 16px;
   font-size: 1rem;
   background: var(--surface);
@@ -928,8 +1043,149 @@ a.button {
 }
 
 
-/* ---------- 12. Small screens ----------
-   A "media query": rules inside only apply when the screen is 480px wide or less. */
+/* ---------- 12. Log-in pages (login.html, reset-password.html) ---------- */
+
+.auth-page {
+  max-width: 420px;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.auth-tab {
+  padding: 10px 0;
+  margin-bottom: -1px;               /* sit on top of the tabs' bottom line */
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.auth-tab[aria-pressed="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 48px;
+}
+
+.auth-form .button-primary {
+  width: 100%;
+  text-align: center;
+}
+
+.form-intro {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field > span {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.form-field input {
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.form-field input:focus {
+  outline: 2px solid var(--accent);
+  border-color: transparent;
+}
+
+/* Hints under a box: "At least 8 characters", "@name is available ✓", ... */
+.field-status {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.field-status.ok,
+.form-message.success {
+  color: var(--accent);
+}
+
+.field-status.bad,
+.form-message.error {
+  color: var(--danger);
+}
+
+.form-message {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.form-message:empty {
+  display: none;
+}
+
+/* A button that looks like a link ("Forgot your password?"). */
+.link-button {
+  align-self: flex-start;
+  padding: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* Page-wide notices: "Email confirmed ✓", "That link has expired", ... */
+.auth-notice {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.auth-notice.success {
+  border-color: var(--accent);
+}
+
+.auth-notice.error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+
+/* ---------- 13. Small screens ----------
+   Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
+   same page. That leaves room for "My reviews" and the account menu. */
+@media (max-width: 420px) {
+  nav a.nav-link[href="index.html"] {
+    display: none;
+  }
+}
+
+/* A "media query": rules inside only apply when the screen is 480px wide or less. */
 @media (max-width: 480px) {
   .search-section h1 {
     font-size: 1.5rem;
@@ -938,6 +1194,30 @@ a.button {
   .results-grid {
     grid-template-columns: repeat(2, 1fr);  /* always 2 columns on phones */
     gap: 16px;
+  }
+
+  /* Header on phones: a bit tighter so the logo, links and account fit on one line. */
+  .logo {
+    font-size: 1.3rem;
+  }
+
+  nav a {
+    margin-left: 14px;
+    font-size: 0.95rem;
+  }
+
+  .auth-area {
+    margin-left: 14px;
+  }
+
+  /* On phones the round initial stands in for the name. The name is hidden the
+     same way as .visually-hidden, so screen readers still read it. */
+  .account-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
 
   /* Review box on phones: a bit less padding and slightly smaller stars (40px,

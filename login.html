@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!-- login.html — log in, sign up, forgot password, and "choose a username".
+     login.js shows one form at a time based on ?mode= in the address:
+       login.html               log in
+       login.html?mode=signup   create an account
+       login.html?mode=forgot   send a password-reset email
+       login.html?mode=username pick a username (signed in, but none yet)
+     ?next=album.html?id=... says where to go after logging in. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log in — Flipside</title>
+  <meta name="description" content="Log in or create a Flipside account to rate and review albums.">
+  <meta property="og:site_name" content="Flipside">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Log in — Flipside">
+  <meta property="og:description" content="Log in or create a Flipside account to rate and review albums.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- HEADER and FOOTER: layout.js fills these in, so every page shares one copy. -->
+  <header class="site-header" id="site-header"></header>
+
+  <main class="container auth-page">
+
+    <h1 class="page-title" id="auth-title">Log in</h1>
+
+    <!-- Messages that apply to the whole page: "Email confirmed ✓", expired links, ... -->
+    <p class="auth-notice" id="auth-notice" aria-live="polite" hidden></p>
+
+    <!-- Switch between Log in and Sign up. -->
+    <div class="auth-tabs" id="auth-tabs">
+      <button type="button" class="auth-tab" data-mode="login">Log in</button>
+      <button type="button" class="auth-tab" data-mode="signup">Sign up</button>
+    </div>
+
+    <!-- LOG IN -->
+    <form class="auth-form" id="login-form" hidden>
+      <label class="form-field">
+        <span>Email</span>
+        <input type="email" id="login-email" autocomplete="email" required>
+      </label>
+      <label class="form-field">
+        <span>Password</span>
+        <input type="password" id="login-password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="button button-primary">Log in</button>
+      <p class="form-message" id="login-message" aria-live="polite"></p>
+      <button type="button" class="link-button" id="resend-button" hidden>Resend the confirmation email</button>
+      <button type="button" class="link-button" data-mode="forgot">Forgot your password?</button>
+    </form>
+
+    <!-- SIGN UP -->
+    <form class="auth-form" id="signup-form" hidden>
+      <label class="form-field">
+        <span>Username</span>
+        <!-- autocapitalize/spellcheck off: usernames are lowercase and not words. -->
+        <input type="text" id="signup-username" autocomplete="username" required
+               minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}"
+               autocapitalize="none" spellcheck="false"
+               aria-describedby="signup-username-status">
+        <small class="field-status" id="signup-username-status">3–20 characters: lowercase letters, numbers and _</small>
+      </label>
+      <label class="form-field">
+        <span>Email</span>
+        <input type="email" id="signup-email" autocomplete="email" required>
+      </label>
+      <label class="form-field">
+        <span>Password</span>
+        <input type="password" id="signup-password" autocomplete="new-password" required minlength="8"
+               aria-describedby="signup-password-hint">
+        <small class="field-status" id="signup-password-hint">At least 8 characters</small>
+      </label>
+      <button type="submit" class="button button-primary">Create account</button>
+      <p class="form-message" id="signup-message" aria-live="polite"></p>
+    </form>
+
+    <!-- FORGOT PASSWORD -->
+    <form class="auth-form" id="forgot-form" hidden>
+      <p class="form-intro">Enter your account's email and we'll send you a link to choose a new password.</p>
+      <label class="form-field">
+        <span>Email</span>
+        <input type="email" id="forgot-email" autocomplete="email" required>
+      </label>
+      <button type="submit" class="button button-primary">Send reset link</button>
+      <p class="form-message" id="forgot-message" aria-live="polite"></p>
+      <button type="button" class="link-button" data-mode="login">Back to log in</button>
+    </form>
+
+    <!-- CHOOSE A USERNAME (signed in, but the profile has none yet) -->
+    <form class="auth-form" id="username-form" hidden>
+      <p class="form-intro">Pick the username people will see on your reviews.</p>
+      <label class="form-field">
+        <span>Username</span>
+        <input type="text" id="username-input" autocomplete="username" required
+               minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}"
+               autocapitalize="none" spellcheck="false"
+               aria-describedby="username-input-status">
+        <small class="field-status" id="username-input-status">3–20 characters: lowercase letters, numbers and _</small>
+      </label>
+      <button type="submit" class="button button-primary">Save username</button>
+      <p class="form-message" id="username-message" aria-live="polite"></p>
+    </form>
+
+    <!-- ALREADY SIGNED IN -->
+    <div class="auth-form" id="signed-in-panel" hidden>
+      <p id="signed-in-text"></p>
+      <a class="button button-primary" id="continue-link" href="index.html">Continue</a>
+      <button type="button" class="button button-plain" id="panel-logout">Log out</button>
+    </div>
+
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="layout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"
+          integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"
+          crossorigin="anonymous"></script>
+  <script src="supabase.js"></script>
+  <script src="auth.js"></script>
+  <script src="login.js"></script>
+
+</body>
+</html>
