@@ -9,6 +9,7 @@
      currentUser / currentProfile   the same, kept up to date as people log in/out
      refreshProfile()          re-reads the signed-in user's profile row
      signOut()                 logs out
+     "authchange" event        fired on document when someone logs in or out later on
      getSiteUrl(page)          full address of a page on this site (for email links)
      describeAuthError(error)  a readable sentence for an error from Supabase Auth
      isNetworkError(error)     true if Supabase couldn't be reached at all
@@ -219,6 +220,10 @@ const authReady = new Promise(function (resolve) {
       if (firstTime) {
         firstTime = false;
         resolve({ user: currentUser, profile: currentProfile });
+      } else if (userChanged) {
+        // Someone logged in or out after the page loaded (e.g. from the header
+        // menu, or another tab). Pages listen for this to redraw themselves.
+        document.dispatchEvent(new CustomEvent("authchange"));
       }
     }, 0);
   });

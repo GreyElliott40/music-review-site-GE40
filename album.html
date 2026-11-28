@@ -40,6 +40,17 @@
     <section class="review-box" id="review-box" hidden>
       <h2>Your review</h2>
 
+      <!-- Signed out: you have to log in to rate. album.js fills in the links so
+           logging in brings you back to this album. -->
+      <div class="review-login" id="review-login" hidden>
+        <p>Log in to rate, like and review this album.</p>
+        <a class="button button-primary" id="review-login-link" href="login.html">Log in</a>
+        <a class="button button-plain" id="review-signup-link" href="login.html?mode=signup">Create an account</a>
+      </div>
+
+      <!-- Signed in: the stars, heart and text box. -->
+      <div id="review-controls" hidden>
+
       <div class="rating-row">
         <!-- THE STARS. role="slider" tells screen readers "this is a control you
              change with arrow keys", like a volume slider. tabindex="0" lets you reach
@@ -94,6 +105,7 @@
 
       <!-- "Reviewed Nov 14, 2026" -->
       <p class="reviewed-date" id="reviewed-date"></p>
+      </div>
     </section>
 
     <!-- album.js builds the tracklist inside this box. -->

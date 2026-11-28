@@ -182,22 +182,21 @@ function createTracklist(media) {
 
 /* ---------- 6. Your review: stars, heart, text, Save and Delete ----------
    Works like Letterboxd:
-     - Clicking a star or the heart saves IMMEDIATELY (no Save button needed).
+     - You must be logged in to rate. Signed-out visitors see a "Log in" prompt.
+     - Clicking a star or the heart saves to the database right away.
      - The written review has its own "Save review" button, so a half-written
        review is never saved by accident.
-     - Any one of rating, heart or text is enough to keep the album in My reviews.
-       Clear all three and it's removed.
-   This section keeps track of STATE: variables that describe what the review box
-   should show right now (the rating, the heart, what's saved).
-   The pattern every time you do something:
-     1. an event listener notices (a click, a key press, typing),
-     2. it changes a state variable (e.g. currentRating = 3.5),
-     3. it calls updateReviewBox(), which redraws the box FROM the state.
-   We never read the rating back out of the page. The variables are the single
-   source of truth, and the page just displays them. */
+     - Any one of rating, heart or text is enough to keep the album in your
+       reviews. Clear all three and it's removed.
+   STATE: the variables below describe what the box should show; every listener
+   changes them and then calls updateReviewBox() to redraw.
+   Saving talks to the database, which takes a moment, so the functions that save
+   are "async" and the page shows "Saving..." until the answer comes back. */
 
 // 6a. The parts of the review box (all in album.html)
 const reviewBox = document.getElementById("review-box");
+const reviewControls = document.getElementById("review-controls");
+const reviewLogin = document.getElementById("review-login");
 const starRating = document.getElementById("star-rating");
 const stars = starRating.querySelectorAll(".star"); // all 5 star <span>s, as a list
 const ratingLabel = document.getElementById("rating-label");
@@ -217,11 +216,14 @@ const reviewedDate = document.getElementById("reviewed-date");
 // 6b. The state
 let currentRating = 0;        // what the stars show: 0 (no rating), 0.5, 1, 1.5 ... 5
 let currentLiked = false;     // is the heart on?
-let savedReview = null;       // this album's review as it is in storage (null = nothing saved)
+let savedReview = null;       // this album's review as it is in the database (null = none)
 let albumForReview = null;    // the album's MusicBrainz data, saved along with the review
-let storageWorks = true;      // becomes false if localStorage can't be read
+let canSave = false;          // true once you're signed in and your review has loaded
+let isSavingText = false;     // true while "Save review" is waiting for the database
 let savedMessageTimer = null; // lets us cancel the timer that hides "Saved ✓" by the Save button
 let quickMessageTimer = null; // same, for the "Saved ✓" next to the stars
+let quickSaveTimer = null;    // waits for you to stop clicking stars before saving
+let saveQueue = Promise.resolve(); // saves run one after another, never at the same time
 
 // 6c. Drawing the stars
 // For a rating like 3.5: stars 1–3 are full, star 4 is half, star 5 is empty.
@@ -238,13 +240,13 @@ function showReviewMessage(text, kind) {
   reviewMessage.className = "review-message " + (kind || "");
 }
 
-// Puts a short message next to the stars, and hides it after 2 seconds
-// (errors stay until the next change).
+// Puts a short message next to the stars. "Saved ✓" fades after 2 seconds;
+// "Saving..." and errors stay until the next message.
 function showQuickMessage(text, kind) {
   clearTimeout(quickMessageTimer);
   quickMessage.textContent = text;
   quickMessage.className = "quick-message " + (kind || "");
-  if (kind !== "error") {
+  if (kind === "success") {
     quickMessageTimer = setTimeout(function () {
       quickMessage.textContent = "";
     }, 2000);
@@ -252,10 +254,12 @@ function showQuickMessage(text, kind) {
 }
 
 // 6d. Saving
-// Writes rating + heart + text to storage. If all three are empty, the album is
-// removed from your reviews instead. Returns true if it worked.
-function storeReview(rating, liked, text) {
-  if (!storageWorks) {
+// Writes rating + heart + text to the database. If all three are empty, the
+// album's review is deleted instead. Returns true if it worked; if not, the
+// reason is in lastReviewsError (reviews.js).
+async function storeReview(rating, liked, text) {
+  if (!canSave) {
+    lastReviewsError = "Please log in to rate this album.";
     return false;
   }
 
@@ -263,15 +267,14 @@ function storeReview(rating, liked, text) {
     if (savedReview === null) {
       return true; // nothing saved and nothing to save
     }
-    if (!deleteReview(albumForReview.id)) { // reviews.js
+    if (!(await deleteReview(albumForReview.id))) { // reviews.js
       return false;
     }
     savedReview = null;
     return true;
   }
 
-  // saveReview (reviews.js) adds the date and returns the saved review, or null if it failed.
-  const saved = saveReview({
+  const saved = await saveReview({ // reviews.js: the saved review, or null if it failed
     albumId: albumForReview.id,
     title: albumForReview.title,
     artist: getArtistName(albumForReview),
@@ -289,21 +292,42 @@ function storeReview(rating, liked, text) {
   return true;
 }
 
+// Puts a save at the end of the line: it starts only when the previous one has
+// finished. Without this, two quick clicks could reach the database in the wrong
+// order and leave the older rating saved.
+function queueSave(task) {
+  saveQueue = saveQueue.then(task, task);
+  return saveQueue;
+}
+
 // The text that's currently saved ("" if none).
 function getSavedText() {
   return savedReview ? savedReview.text : "";
 }
 
-// Called right after a star or heart change. Saves the rating and heart
-// together with the ALREADY-saved text: a half-written review in the box stays
-// unsaved until you click "Save review".
+// Called after a star or heart change. Waits until you've stopped clicking for
+// a moment (so tapping through five stars is one save, not five), then saves
+// the rating and heart together with the ALREADY-saved text: a half-written
+// review in the box stays unsaved until you click "Save review".
 function saveRatingAndHeart() {
-  if (storeReview(currentRating, currentLiked, getSavedText())) {
-    showQuickMessage(savedReview ? "Saved ✓" : "Removed from your reviews", "success");
-  } else {
-    showQuickMessage("Not saved", "error");
-  }
   updateReviewBox();
+  showQuickMessage("Saving...");
+  clearTimeout(quickSaveTimer);
+  quickSaveTimer = setTimeout(function () {
+    queueSave(async function () {
+      const rating = currentRating;
+      const liked = currentLiked;
+      if (await storeReview(rating, liked, getSavedText())) {
+        showQuickMessage(savedReview ? "Saved ✓" : "Removed from your reviews", "success");
+      } else {
+        // Not saved: put the stars and heart back to what IS saved, and say why.
+        currentRating = savedReview ? savedReview.rating : 0;
+        currentLiked = savedReview ? savedReview.liked : false;
+        showQuickMessage("Not saved. " + lastReviewsError, "error");
+      }
+      updateReviewBox();
+    });
+  }, 350);
 }
 
 // 6e. Redraw the whole box from the state
@@ -326,7 +350,7 @@ function updateReviewBox() {
   charCount.textContent = length + " / " + REVIEW_MAX_LENGTH;
   charCount.classList.toggle("near-limit", length > REVIEW_MAX_LENGTH - 100); // last 100 characters
 
-  saveButton.disabled = !storageWorks || !hasUnsavedText();
+  saveButton.disabled = !canSave || isSavingText || !hasUnsavedText();
 
   deleteButton.hidden = savedReview === null; // Delete only makes sense if something is saved
   reviewedDate.textContent = savedReview ? "Reviewed " + formatReviewDate(savedReview.savedAt) : "";
@@ -399,7 +423,7 @@ likeButton.addEventListener("click", function () {
 // Typing doesn't save; it just turns "Save review" on.
 reviewText.addEventListener("input", function () {
   clearTimeout(savedMessageTimer);
-  if (storageWorks) {
+  if (canSave) {
     showReviewMessage("");
   }
   updateReviewBox();
@@ -407,21 +431,27 @@ reviewText.addEventListener("input", function () {
 
 // 6i. Save the written review (along with the current rating and heart)
 saveButton.addEventListener("click", function () {
-  if (!storeReview(currentRating, currentLiked, reviewText.value.trim())) {
-    showReviewMessage("Couldn't save your review. Your browser may be blocking storage (private browsing can do this).", "error");
-    return;
-  }
-
-  reviewText.value = getSavedText(); // show exactly what was saved (without extra spaces)
+  isSavingText = true;
+  saveButton.textContent = "Saving...";
   updateReviewBox();
-  showReviewMessage(savedReview ? "Saved ✓" : "Removed from your reviews", "success");
-
-  // Hide the message after 3 seconds. setTimeout runs a function later and returns an id;
-  // we keep the id so typing again can cancel it.
-  clearTimeout(savedMessageTimer);
-  savedMessageTimer = setTimeout(function () {
-    showReviewMessage("");
-  }, 3000);
+  queueSave(async function () {
+    const ok = await storeReview(currentRating, currentLiked, reviewText.value.trim());
+    isSavingText = false;
+    saveButton.textContent = "Save review";
+    if (!ok) {
+      showReviewMessage("Couldn't save your review. " + lastReviewsError, "error");
+      updateReviewBox();
+      return;
+    }
+    reviewText.value = getSavedText(); // show exactly what was saved (without extra spaces)
+    updateReviewBox();
+    showReviewMessage(savedReview ? "Saved ✓" : "Removed from your reviews", "success");
+    // Hide the message after 3 seconds; typing again cancels the timer.
+    clearTimeout(savedMessageTimer);
+    savedMessageTimer = setTimeout(function () {
+      showReviewMessage("");
+    }, 3000);
+  });
 });
 
 // 6j. Delete everything for this album, with a confirmation on the page
@@ -436,45 +466,79 @@ cancelDeleteButton.addEventListener("click", function () {
 
 confirmDeleteButton.addEventListener("click", function () {
   deleteConfirm.hidden = true;
-  if (!deleteReview(albumForReview.id)) {
-    showReviewMessage("Couldn't delete your review. Your browser may be blocking storage.", "error");
-    return;
-  }
+  showReviewMessage("Deleting...");
+  queueSave(async function () {
+    if (!(await deleteReview(albumForReview.id))) {
+      showReviewMessage("Couldn't delete your review. " + lastReviewsError, "error");
+      return;
+    }
+    // Back to an empty, never-reviewed box.
+    savedReview = null;
+    currentRating = 0;
+    currentLiked = false;
+    reviewText.value = "";
+    updateReviewBox();
+    showReviewMessage("Review deleted.");
+  });
+});
 
-  // Back to an empty, never-reviewed box.
+// 6k. Set up the box once the album has loaded (called from loadAlbum below),
+// and again whenever you log in or out ("authchange", from auth.js).
+async function setUpReviewBox(album) {
+  albumForReview = album;
+  reviewText.maxLength = REVIEW_MAX_LENGTH; // the browser stops typing at 1000 characters
+
+  // Start from an empty box.
+  canSave = false;
   savedReview = null;
   currentRating = 0;
   currentLiked = false;
   reviewText.value = "";
-  updateReviewBox();
-  showReviewMessage("Review deleted.");
-});
+  showReviewMessage("");
+  showQuickMessage("");
+  deleteConfirm.hidden = true;
+  reviewBox.hidden = false;
 
-// 6k. Set up the box once the album has loaded (called from loadAlbum below)
-function setUpReviewBox(album) {
-  albumForReview = album;
-  reviewText.maxLength = REVIEW_MAX_LENGTH; // the browser stops typing at 1000 characters
-
-  const allReviews = loadAllReviews(); // reviews.js: an object, or null if storage failed
-  if (allReviews === null) {
-    storageWorks = false;
-    showReviewMessage("Your saved reviews couldn't be loaded, so saving is turned off to avoid overwriting them. Private browsing or strict browser settings can cause this.", "error");
-  } else {
-    // Look up this album by its id. If you never reviewed it, that's undefined,
-    // and "|| null" turns it into null to match how we use savedReview.
-    savedReview = allReviews[album.id] || null;
+  await authReady; // auth.js: wait until we know who's signed in
+  if (!currentUser) {
+    // Signed out: no stars, just a way to log in that comes back to this album.
+    reviewControls.hidden = true;
+    reviewLogin.hidden = false;
+    const here = "album.html?" + new URLSearchParams({ id: album.id });
+    document.getElementById("review-login-link").href = "login.html?" + new URLSearchParams({ next: here });
+    document.getElementById("review-signup-link").href = "login.html?" + new URLSearchParams({ mode: "signup", next: here });
+    return;
   }
 
-  // Already reviewed? Fill the box in with what you saved.
+  reviewLogin.hidden = true;
+  reviewControls.hidden = false;
+  updateReviewBox();
+  showReviewMessage("Loading your review...");
+
+  const reviews = await loadAllReviews(album.id); // reviews.js: just this album's review
+  if (reviews === null) {
+    showReviewMessage("Your review couldn't be loaded. " + lastReviewsError + " Reload the page to try again.", "error");
+    updateReviewBox();
+    return;
+  }
+
+  canSave = true;
+  savedReview = reviews[album.id] || null; // undefined (not reviewed yet) becomes null
   if (savedReview) {
     currentRating = savedReview.rating;
     currentLiked = savedReview.liked;
     reviewText.value = savedReview.text;
   }
-
+  showReviewMessage("");
   updateReviewBox();
-  reviewBox.hidden = false; // show the box
 }
+
+// Logged in or out in the header menu (or another tab): redraw the box.
+document.addEventListener("authchange", function () {
+  if (albumForReview) {
+    setUpReviewBox(albumForReview);
+  }
+});
 
 
 /* ---------- 7. Load everything ----------
