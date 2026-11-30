@@ -134,39 +134,11 @@ function showStats(reviews) {
   statLiked.textContent = likedCount;
 }
 
-// One bar per half star. The tallest bar is the most common rating; the others
-// are sized relative to it (so with counts 2 and 8, the bars are 25% and 100% tall).
+// One bar per half star (countRatings and fillHistogram are in reviews.js,
+// shared with the album page). Unrated reviews (rating 0) aren't counted.
 function showHistogram(reviews) {
-  const counts = {};
-  for (const step of HALF_STEPS) {
-    counts[step] = 0;
-  }
-  for (const review of reviews) {
-    const step = Math.round(review.rating * 2) / 2; // snap to the nearest half, just in case
-    if (step in counts) {
-      counts[step] += 1;
-    }
-  }
-  const biggest = Math.max(...Object.values(counts)); // "..." spreads the list into separate numbers
-
-  histogram.innerHTML = "";
-  for (const step of HALF_STEPS) {
-    const count = counts[step];
-    const bar = document.createElement("li");
-    bar.className = "histogram-bar";
-    bar.classList.toggle("empty", count === 0);
-    bar.style.height = (count === 0 ? 0 : (count / biggest) * 100) + "%";
-
-    // Hover text, plus hidden text for screen readers.
-    const label = `${step} stars: ${count} ${count === 1 ? "album" : "albums"}`;
-    bar.title = label;
-    const hiddenLabel = document.createElement("span");
-    hiddenLabel.className = "visually-hidden";
-    hiddenLabel.textContent = label;
-    bar.append(hiddenLabel);
-
-    histogram.append(bar);
-  }
+  const ratings = reviews.map(function (review) { return review.rating; });
+  fillHistogram(histogram, countRatings(ratings), "album");
 }
 
 

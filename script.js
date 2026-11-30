@@ -118,6 +118,7 @@ function showMessage(text) {
 function createAlbumCard(album, searchText) {
   const card = document.createElement("a");
   card.className = "album-card";
+  card.dataset.albumId = album.id; // so addAverages() can find this card later
 
   // The part after "?" is the "query string": extra information for the next page.
   // id = which album to show. q = what you searched, so the album page's
@@ -153,6 +154,37 @@ function showResults(albums, searchText) {
 
   for (const album of albums) {
     resultsGrid.append(createAlbumCard(album, searchText)); // this is the moment it appears on the page
+  }
+  addAverages(albums);
+}
+
+// After the cards are up, asks Flipside's database (not MusicBrainz) for the
+// average rating of every album shown, in ONE request, and adds "★ 3.8 (12)"
+// to the cards that have ratings. If that fails, the cards just stay as they are:
+// the search itself already worked.
+async function addAverages(albums) {
+  if (typeof loadAlbumAverages !== "function") {
+    return; // reviews.js isn't on this page
+  }
+  const averages = await loadAlbumAverages(albums.map(function (album) { return album.id; }));
+  if (averages === null) {
+    console.warn("Averages not shown:", lastReviewsError);
+    return;
+  }
+  for (const card of resultsGrid.querySelectorAll(".album-card")) {
+    const stats = averages[card.dataset.albumId];
+    if (!stats || stats.ratings === 0) {
+      continue;
+    }
+    const line = document.createElement("p");
+    line.className = "album-average";
+    line.textContent = `★ ${stats.average.toFixed(1)}`;
+    const count = document.createElement("span");
+    count.className = "album-average-count";
+    count.textContent = ` (${stats.ratings})`;
+    line.append(count);
+    line.setAttribute("aria-label", `Average ${stats.average.toFixed(1)} out of 5 from ${stats.ratings} ${stats.ratings === 1 ? "rating" : "ratings"}`);
+    card.append(line);
   }
 }
 

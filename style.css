@@ -1282,6 +1282,111 @@ nav .account-menu-label a.profile-link:hover {
 }
 
 
+/* ---------- 12d. Averages and song ratings ---------- */
+
+/* Album page: "★ 3.8 average · 12 ratings · ♥ 5" under the album info. */
+.album-community {
+  margin-top: 14px;
+}
+
+.community-summary {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+/* The album page's histogram is a smaller version of the profile one. */
+.community-histogram {
+  margin-left: 0;
+  max-width: 220px;
+}
+
+.community-histogram .histogram-bars {
+  height: 36px;
+}
+
+/* Search cards: "★ 3.8 (12)". */
+.album-average {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--star);
+}
+
+.album-average-count {
+  color: var(--text-muted);
+}
+
+/* Song ratings: the "Rate" / "★ 4.5" button on each track. */
+.track-rate {
+  flex-shrink: 0;
+  align-self: flex-start;  /* stay a small pill even when a long title wraps to two lines */
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;  /* pill shape */
+  cursor: pointer;
+}
+
+.track-rate:hover {
+  color: var(--text);
+}
+
+.track-rate.rated {
+  color: var(--star);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.track-rate[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+/* The row of big stars that opens under a track. */
+.tracklist li.track-editor {
+  align-items: center;
+  gap: 16px;
+  padding: 6px 4px 10px 3em;
+  background: var(--surface);
+}
+
+.star-input {
+  display: inline-flex;
+  gap: 4px;
+  user-select: none;
+  border-radius: 4px;
+}
+
+.star-input .star {
+  font-size: 2rem;
+}
+
+.star-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.track-editor-status {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.track-editor-status.success {
+  color: var(--accent);
+}
+
+.track-editor-status.error {
+  color: var(--danger);
+}
+
+.track-rate-note {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */
@@ -1324,6 +1429,12 @@ nav .account-menu-label a.profile-link:hover {
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+
+  /* Song rating editor on phones: no indent, so the big stars fit. */
+  .tracklist li.track-editor {
+    padding-left: 4px;
+    flex-wrap: wrap;
   }
 
   /* Review box on phones: a bit less padding and slightly smaller stars (40px,

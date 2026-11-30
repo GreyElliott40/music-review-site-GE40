@@ -344,3 +344,238 @@ function formatReviewDate(isoText) {
   const date = new Date(isoText); // turn the saved text back into a date
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
+
+// Every possible rating: 0.5, 1, 1.5 ... 5.
+const RATING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+// Counts how many of a list of ratings fall on each half star: { 0.5: 0, 1: 2, ... }.
+// Ratings of 0 (no rating) aren't counted.
+function countRatings(ratings) {
+  const counts = {};
+  for (const step of RATING_STEPS) {
+    counts[step] = 0;
+  }
+  for (const rating of ratings) {
+    const step = Math.round(rating * 2) / 2; // snap to the nearest half, just in case
+    if (step in counts) {
+      counts[step] += 1;
+    }
+  }
+  return counts;
+}
+
+// Fills an <ol class="histogram-bars"> with one bar per half star. The tallest bar is
+// the most common rating; the others are sized relative to it.
+// noun: what's being counted, e.g. "album" or "rating" (for the hover text).
+function fillHistogram(listElement, counts, noun) {
+  const biggest = Math.max(...Object.values(counts)); // "..." spreads the numbers out
+  listElement.innerHTML = "";
+  for (const step of RATING_STEPS) {
+    const count = counts[step];
+    const bar = document.createElement("li");
+    bar.className = "histogram-bar";
+    bar.classList.toggle("empty", count === 0);
+    bar.style.height = (count === 0 ? 0 : (count / biggest) * 100) + "%";
+    // Hover text, plus hidden text for screen readers.
+    const label = `${step} stars: ${count} ${count === 1 ? noun : noun + "s"}`;
+    bar.title = label;
+    const hiddenLabel = document.createElement("span");
+    hiddenLabel.className = "visually-hidden";
+    hiddenLabel.textContent = label;
+    bar.append(hiddenLabel);
+    listElement.append(bar);
+  }
+}
+
+// An interactive half-star rating control, like the album review's stars, for
+// song ratings. Same mouse, tap and keyboard behavior:
+//   hover previews, click sets, clicking the current rating clears it (0);
+//   arrow keys ±0.5, Home clears, End = 5.
+// options: { rating, label, onChange(newRating) }.
+// Returns { element, setRating(rating) }.
+function createStarInput(options) {
+  const row = document.createElement("span");
+  row.className = "star-input";
+  row.tabIndex = 0;
+  row.setAttribute("role", "slider");
+  row.setAttribute("aria-label", options.label);
+  row.setAttribute("aria-valuemin", "0");
+  row.setAttribute("aria-valuemax", "5");
+
+  const stars = [];
+  for (let i = 0; i < 5; i++) {
+    const star = document.createElement("span");
+    star.className = "star";
+    star.textContent = "★";
+    stars.push(star);
+  }
+  row.append(...stars);
+
+  let current = 0;
+  function setRating(rating) {
+    current = rating;
+    paintStars(stars, rating);
+    row.setAttribute("aria-valuenow", rating);
+    row.setAttribute("aria-valuetext", describeRating(rating));
+  }
+  function change(rating) {
+    setRating(rating);
+    options.onChange(rating);
+  }
+
+  // Left half of star 3 → 2.5, right half → 3.
+  function ratingFromMouse(star, event) {
+    const starNumber = stars.indexOf(star) + 1;
+    const box = star.getBoundingClientRect();
+    return event.clientX < box.left + box.width / 2 ? starNumber - 0.5 : starNumber;
+  }
+  for (const star of stars) {
+    star.addEventListener("mousemove", function (event) {
+      paintStars(stars, ratingFromMouse(star, event)); // preview only
+    });
+    star.addEventListener("click", function (event) {
+      const clicked = ratingFromMouse(star, event);
+      change(clicked === current ? 0 : clicked);
+    });
+  }
+  row.addEventListener("mouseleave", function () {
+    paintStars(stars, current);
+  });
+  row.addEventListener("keydown", function (event) {
+    let next;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") next = Math.min(5, current + 0.5);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = Math.max(0, current - 0.5);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = 5;
+    else return; // other keys (Tab...) work as usual
+    event.preventDefault();
+    if (next !== current) change(next);
+  });
+
+  setRating(options.rating || 0);
+  return { element: row, setRating: setRating };
+}
+
+
+/* ---------- 7. Everyone's ratings of an album ----------
+   Reviews are public, so these work signed out too. */
+
+// For search results: { albumId: { average, ratings, likes, reviews }, ... } for
+// the given albums (albums nobody reviewed are missing), or null if it failed.
+// Reads the album_ratings view (supabase/schema.sql), which adds reviews up per album.
+async function loadAlbumAverages(albumIds) {
+  if (!supabaseClient) {
+    lastReviewsError = "The Supabase library didn't load.";
+    return null;
+  }
+  if (albumIds.length === 0) {
+    return {};
+  }
+  const { data, error, status } = await supabaseClient
+    .from("album_ratings")
+    .select("album_id, average, ratings, likes, reviews")
+    .in("album_id", albumIds); // in = "any of these ids"
+  if (error) {
+    console.error("Couldn't load averages:", error);
+    lastReviewsError = describeDatabaseError(error, status);
+    return null;
+  }
+  const averages = {};
+  for (const row of data) {
+    averages[row.album_id] = {
+      average: row.average === null ? null : Number(row.average),
+      ratings: row.ratings,
+      likes: row.likes,
+      reviews: row.reviews,
+    };
+  }
+  return averages;
+}
+
+// For an album page: { average, ratings, likes, counts } from everyone's reviews of
+// one album (counts = per half star, for the histogram), or null if it failed.
+async function loadAlbumRatingStats(albumId) {
+  if (!supabaseClient) {
+    lastReviewsError = "The Supabase library didn't load.";
+    return null;
+  }
+  const { data, error, status } = await supabaseClient
+    .from("reviews")
+    .select("rating, liked")
+    .eq("album_id", albumId);
+  if (error) {
+    console.error("Couldn't load album ratings:", error);
+    lastReviewsError = describeDatabaseError(error, status);
+    return null;
+  }
+  const ratings = data.filter(function (row) { return row.rating !== null; }).map(function (row) { return Number(row.rating); });
+  let total = 0;
+  for (const rating of ratings) {
+    total += rating;
+  }
+  return {
+    average: ratings.length ? total / ratings.length : null,
+    ratings: ratings.length,
+    likes: data.filter(function (row) { return row.liked; }).length,
+    counts: countRatings(ratings),
+  };
+}
+
+
+/* ---------- 8. Song ratings (the signed-in user's) ----------
+   Table track_ratings: one row per user + song (MusicBrainz "recording" id,
+   the same on every edition). No rating = no row. */
+
+// { recordingId: rating, ... } for the given songs (unrated ones are missing),
+// or null if it failed.
+async function loadMyTrackRatings(recordingIds) {
+  if (!requireSignedIn()) {
+    return null;
+  }
+  if (recordingIds.length === 0) {
+    return {};
+  }
+  const { data, error, status } = await supabaseClient
+    .from("track_ratings")
+    .select("recording_id, rating")
+    .eq("user_id", currentUser.id)
+    .in("recording_id", recordingIds);
+  if (error) {
+    console.error("Couldn't load song ratings:", error);
+    lastReviewsError = describeDatabaseError(error, status);
+    return null;
+  }
+  const ratings = {};
+  for (const row of data) {
+    ratings[row.recording_id] = Number(row.rating);
+  }
+  return ratings;
+}
+
+// Saves (or changes) a song rating: { albumId, recordingId, trackTitle, rating }.
+// A rating of 0 deletes it instead. Returns true if it worked.
+async function saveTrackRating(track) {
+  if (!requireSignedIn()) {
+    return false;
+  }
+  let result;
+  if (track.rating > 0) {
+    result = await supabaseClient.from("track_ratings").upsert({
+      user_id: currentUser.id,
+      recording_id: track.recordingId,
+      album_id: track.albumId,
+      track_title: track.trackTitle,
+      rating: track.rating,
+    }, { onConflict: "user_id,recording_id" });
+  } else {
+    result = await supabaseClient.from("track_ratings").delete()
+      .eq("user_id", currentUser.id)
+      .eq("recording_id", track.recordingId);
+  }
+  if (result.error) {
+    console.error("Couldn't save song rating:", result.error);
+    lastReviewsError = describeDatabaseError(result.error, result.status);
+    return false;
+  }
+  return true;
+}
