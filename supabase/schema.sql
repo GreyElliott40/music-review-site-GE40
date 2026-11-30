@@ -6,6 +6,8 @@
 -- Changes:
 --   item 1: profiles, reviews, RLS, triggers
 --   item 2: the sign-up trigger saves the username chosen on the sign-up form
+--   later list: album_ratings view (averages), track_ratings (song ratings),
+--               lists + list_items (album lists, ranked or not, public or private)
 --
 -- Tables:
 --   profiles  one row per user, created automatically at sign-up
@@ -199,9 +201,222 @@ create policy "Users can delete their own reviews"
   using ((select auth.uid()) = user_id);
 
 
+-- ============================================================
+-- Average ratings per album
+-- ============================================================
+-- A view is a saved query that works like a read-only table. This one adds up
+-- everyone's reviews of each album. "security_invoker" makes it follow the
+-- reviews table's own Row Level Security (everyone may read reviews anyway).
+create or replace view public.album_ratings
+with (security_invoker = true) as
+select
+  album_id,
+  round(avg(rating), 2) as average,   -- null if nobody rated it (only hearts/text)
+  count(rating)::int    as ratings,   -- how many people gave a star rating
+  (count(*) filter (where liked))::int as likes,
+  count(*)::int         as reviews
+from public.reviews
+group by album_id;
+
+-- Read-only: visitors and users may only select from it.
+revoke all on public.album_ratings from anon, authenticated;
+grant select on public.album_ratings to anon, authenticated;
+
+
+-- ============================================================
+-- Song ratings
+-- ============================================================
+-- One row per user + song. A "recording" is MusicBrainz's id for a song; it's the
+-- same on every edition of an album, so your rating follows the song.
+create table if not exists public.track_ratings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  recording_id uuid not null,
+  -- Where it was rated, and the title, so a list of song ratings never needs MusicBrainz.
+  album_id uuid not null,
+  track_title text not null
+    constraint track_title_length check (char_length(track_title) between 1 and 500),
+  -- Half stars, 0.5 to 5. To remove a rating, the row is deleted.
+  rating numeric(2, 1) not null
+    constraint track_rating_half_steps check (rating >= 0.5 and rating <= 5 and rating * 2 = trunc(rating * 2)),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint one_rating_per_song unique (user_id, recording_id)
+);
+
+create index if not exists track_ratings_recording_id_idx on public.track_ratings (recording_id);
+
+drop trigger if exists track_ratings_set_updated_at on public.track_ratings;
+create trigger track_ratings_set_updated_at
+  before update on public.track_ratings
+  for each row execute function public.set_updated_at();
+
+
+-- ============================================================
+-- Lists ("Top 10 albums of 2025")
+-- ============================================================
+create table if not exists public.lists (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  title text not null
+    constraint list_title_length check (char_length(title) between 1 and 100),
+  description text not null default ''
+    constraint list_description_length check (char_length(description) <= 1000),
+  is_ranked boolean not null default false,  -- numbered 1, 2, 3 and reorderable
+  is_public boolean not null default true,   -- private lists are only visible to their owner
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists lists_user_id_idx on public.lists (user_id);
+
+drop trigger if exists lists_set_updated_at on public.lists;
+create trigger lists_set_updated_at
+  before update on public.lists
+  for each row execute function public.set_updated_at();
+
+-- The albums in a list, with the same album info reviews carry.
+create table if not exists public.list_items (
+  id uuid primary key default gen_random_uuid(),
+  list_id uuid not null references public.lists (id) on delete cascade,
+  album_id uuid not null,
+  title text not null
+    constraint item_title_length check (char_length(title) between 1 and 500),
+  artist text not null
+    constraint item_artist_length check (char_length(artist) between 1 and 500),
+  year text
+    constraint item_year_format check (year ~ '^[0-9]{4}$'),
+  cover_url text
+    constraint item_cover_url_source check (cover_url like 'https://coverartarchive.org/%'),
+  position int not null
+    constraint item_position_positive check (position >= 1),  -- 1 = first
+  added_at timestamptz not null default now(),
+  constraint album_once_per_list unique (list_id, album_id)
+);
+
+-- At most 100 albums per list.
+create or replace function public.limit_list_items()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (select count(*) from public.list_items where list_id = new.list_id) >= 100 then
+    raise exception 'A list can hold at most 100 albums' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists list_items_limit on public.list_items;
+create trigger list_items_limit
+  before insert on public.list_items
+  for each row execute function public.limit_list_items();
+
+
+-- ---------- Row Level Security for the new tables ----------
+alter table public.track_ratings enable row level security;
+alter table public.lists enable row level security;
+alter table public.list_items enable row level security;
+
+revoke all on public.track_ratings, public.lists, public.list_items from anon, authenticated;
+grant select on public.track_ratings, public.lists, public.list_items to anon, authenticated;
+grant insert, update, delete on public.track_ratings, public.lists, public.list_items to authenticated;
+
+-- track_ratings: anyone reads; only the owner writes.
+drop policy if exists "Song ratings are readable by everyone" on public.track_ratings;
+create policy "Song ratings are readable by everyone"
+  on public.track_ratings for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Users can add their own song ratings" on public.track_ratings;
+create policy "Users can add their own song ratings"
+  on public.track_ratings for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own song ratings" on public.track_ratings;
+create policy "Users can update their own song ratings"
+  on public.track_ratings for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own song ratings" on public.track_ratings;
+create policy "Users can delete their own song ratings"
+  on public.track_ratings for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- lists: public ones are readable by everyone, private ones only by their owner.
+drop policy if exists "Public lists, and your own, are readable" on public.lists;
+create policy "Public lists, and your own, are readable"
+  on public.lists for select
+  to anon, authenticated
+  using (is_public or (select auth.uid()) = user_id);
+
+drop policy if exists "Users can create their own lists" on public.lists;
+create policy "Users can create their own lists"
+  on public.lists for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own lists" on public.lists;
+create policy "Users can update their own lists"
+  on public.lists for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own lists" on public.lists;
+create policy "Users can delete their own lists"
+  on public.lists for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- list_items: follow their list. You can see an item if you can see its list,
+-- and change it only if the list is yours.
+drop policy if exists "Items of visible lists are readable" on public.list_items;
+create policy "Items of visible lists are readable"
+  on public.list_items for select
+  to anon, authenticated
+  using (exists (
+    select 1 from public.lists l
+    where l.id = list_id and (l.is_public or l.user_id = (select auth.uid()))
+  ));
+
+drop policy if exists "Users can add to their own lists" on public.list_items;
+create policy "Users can add to their own lists"
+  on public.list_items for insert
+  to authenticated
+  with check (exists (
+    select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())
+  ));
+
+drop policy if exists "Users can change their own lists' items" on public.list_items;
+create policy "Users can change their own lists' items"
+  on public.list_items for update
+  to authenticated
+  using (exists (
+    select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())
+  ));
+
+drop policy if exists "Users can remove items from their own lists" on public.list_items;
+create policy "Users can remove items from their own lists"
+  on public.list_items for delete
+  to authenticated
+  using (exists (
+    select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())
+  ));
+
+
 -- ---------- Check ----------
--- The SQL Editor shows the result of this last query: both rows should say
--- rls_enabled = true, with 4 policies each.
+-- The SQL Editor shows the result of this last query: all five tables should
+-- say rls_enabled = true, with 4 policies each.
 select
   c.relname as table_name,
   c.relrowsecurity as rls_enabled,
@@ -209,5 +424,5 @@ select
     where p.schemaname = 'public' and p.tablename = c.relname) as policies
 from pg_class c
 where c.relnamespace = 'public'::regnamespace
-  and c.relname in ('profiles', 'reviews')
+  and c.relname in ('profiles', 'reviews', 'track_ratings', 'lists', 'list_items')
 order by c.relname;

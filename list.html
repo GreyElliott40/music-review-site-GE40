@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- list.html — one album list: list.html?id=<list id>
+     Anyone can view a public list; a private one only its owner. The owner can
+     edit the title, description, "ranked" and "public", reorder (ranked lists),
+     remove albums, and delete the list. Albums are added from album pages.
+     list-page.js fills it in. This page never contacts MusicBrainz. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- list-page.js changes the title to the list's name. -->
+  <title>List — Flipside</title>
+  <meta name="description" content="An album list on Flipside.">
+  <meta property="og:site_name" content="Flipside">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="An album list on Flipside">
+  <meta property="og:description" content="An album list on Flipside.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- HEADER and FOOTER: layout.js fills these in, so every page shares one copy. -->
+  <header class="site-header" id="site-header"></header>
+
+  <main class="container">
+
+    <!-- "Loading list...", or an error. -->
+    <p class="status-message" id="status-message" aria-live="polite">Loading list...</p>
+
+    <!-- No such list, or someone else's private list (the database won't say which). -->
+    <div id="list-not-found" hidden>
+      <h1 class="page-title">List not found</h1>
+      <div class="empty-state">
+        <p>This list doesn't exist, or it's private.</p>
+        <a class="button button-primary" href="index.html">Search for an album</a>
+      </div>
+    </div>
+
+    <section id="list-view" hidden>
+      <!-- "A list by @grey_40" (link filled in by list-page.js) -->
+      <p class="list-byline" id="list-byline"></p>
+      <h1 class="page-title list-title" id="list-title"></h1>
+      <!-- "Ranked · Private · 12 albums · Updated Nov 30, 2026" -->
+      <p class="list-meta" id="list-meta"></p>
+      <p class="list-description" id="list-description"></p>
+
+      <!-- Owner only -->
+      <div class="list-owner-tools" id="list-owner-tools" hidden>
+        <button type="button" class="button button-plain" id="edit-list-button">Edit list</button>
+        <button type="button" class="button button-plain" id="delete-list-button">Delete list</button>
+        <span class="review-message" id="owner-message" aria-live="polite"></span>
+      </div>
+
+      <form class="list-edit-form" id="list-edit-form" hidden>
+        <label class="form-field">
+          <span>Title</span>
+          <input type="text" id="edit-title" required maxlength="100">
+        </label>
+        <label class="form-field">
+          <span>Description (optional)</span>
+          <textarea id="edit-description" rows="3" maxlength="1000"></textarea>
+        </label>
+        <label class="check-field"><input type="checkbox" id="edit-ranked"> Ranked (numbered, in your order)</label>
+        <label class="check-field"><input type="checkbox" id="edit-public"> Public (anyone can see it)</label>
+        <div class="review-actions">
+          <button type="submit" class="button button-primary">Save</button>
+          <button type="button" class="button button-plain" id="cancel-edit-button">Cancel</button>
+        </div>
+        <p class="form-message" id="edit-message" aria-live="polite"></p>
+      </form>
+
+      <div class="delete-confirm" id="delete-list-confirm" hidden>
+        <p>Delete this list? The albums stay on Flipside; only the list goes. This can't be undone.</p>
+        <button type="button" class="button button-danger" id="confirm-delete-list">Yes, delete it</button>
+        <button type="button" class="button button-plain" id="cancel-delete-list">Cancel</button>
+      </div>
+
+      <p class="status-message" id="list-empty" hidden></p>
+
+      <!-- The albums. An <ol> because order matters in ranked lists. -->
+      <ol class="results-grid list-grid" id="list-items"></ol>
+    </section>
+
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="layout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"
+          integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"
+          crossorigin="anonymous"></script>
+  <script src="supabase.js"></script>
+  <script src="auth.js"></script>
+  <script src="musicbrainz.js"></script>
+  <script src="reviews.js"></script>
+  <script src="lists.js"></script>
+  <script src="list-page.js"></script>
+
+</body>
+</html>

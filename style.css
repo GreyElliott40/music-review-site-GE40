@@ -467,6 +467,12 @@ nav a[aria-current="page"] {
   flex-shrink: 0;
 }
 
+/* The text column next to the cover. min-width: 0 lets it shrink instead of
+   growing to fit its widest content (like the "Add to list" box). */
+.album-page-info {
+  min-width: 0;
+}
+
 .album-page-title {
   font-size: 2rem;
   line-height: 1.2;
@@ -1282,6 +1288,371 @@ nav .account-menu-label a.profile-link:hover {
 }
 
 
+/* ---------- 12d. Averages and song ratings ---------- */
+
+/* Album page: "★ 3.8 average · 12 ratings · ♥ 5" under the album info. */
+.album-community {
+  margin-top: 14px;
+}
+
+.community-summary {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+/* The album page's histogram is a smaller version of the profile one. */
+.community-histogram {
+  margin-left: 0;
+  max-width: 220px;
+}
+
+.community-histogram .histogram-bars {
+  height: 36px;
+}
+
+/* Search cards: "★ 3.8 (12)". */
+.album-average {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--star);
+}
+
+.album-average-count {
+  color: var(--text-muted);
+}
+
+/* Song ratings: the "Rate" / "★ 4.5" button on each track. */
+.track-rate {
+  flex-shrink: 0;
+  align-self: flex-start;  /* stay a small pill even when a long title wraps to two lines */
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;  /* pill shape */
+  cursor: pointer;
+}
+
+.track-rate:hover {
+  color: var(--text);
+}
+
+.track-rate.rated {
+  color: var(--star);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.track-rate[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+/* The row of big stars that opens under a track. */
+.tracklist li.track-editor {
+  align-items: center;
+  gap: 16px;
+  padding: 6px 4px 10px 3em;
+  background: var(--surface);
+}
+
+.star-input {
+  display: inline-flex;
+  gap: 4px;
+  user-select: none;
+  border-radius: 4px;
+}
+
+.star-input .star {
+  font-size: 2rem;
+}
+
+.star-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.track-editor-status {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.track-editor-status.success {
+  color: var(--accent);
+}
+
+.track-editor-status.error {
+  color: var(--danger);
+}
+
+.track-rate-note {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+
+/* ---------- 12e. Lists ---------- */
+
+/* A checkbox with its label on one line. */
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-field input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* Profile tabs: Reviews | Lists */
+.profile-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.profile-tab {
+  padding: 10px 0;
+  margin-bottom: -1px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.profile-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Profile: "New list" form and the list cards. */
+.new-list-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+  padding: 16px;
+  margin-bottom: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.new-list-form .form-field input {
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.new-list-form .button {
+  align-self: flex-start;
+}
+
+.list-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 24px;
+  padding-bottom: 48px;
+}
+
+.list-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.list-card:hover .list-card-title {
+  text-decoration: underline;
+}
+
+/* Up to 4 covers side by side, overlapping a little like a fanned stack. */
+.list-card-covers {
+  display: flex;
+}
+
+.list-card-covers .album-cover {
+  width: 30%;
+  margin-right: -6%;
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.5);
+}
+
+.list-card-title {
+  font-size: 1rem;
+  margin: 10px 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.list-card-meta,
+.list-card-description {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.list-card-description {
+  margin-top: 4px;
+}
+
+/* List page */
+.list-byline {
+  margin: 32px 0 4px;
+  color: var(--text-muted);
+}
+
+.list-title {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.list-meta {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.list-description {
+  margin: 0 0 16px;
+  white-space: pre-line;  /* keep the line breaks you typed */
+  overflow-wrap: anywhere;
+  max-width: 680px;
+}
+
+.list-owner-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.list-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.list-edit-form input[type="text"],
+.list-edit-form textarea {
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+
+/* The albums: same grid as search results, but an <ol> without its own numbers. */
+.list-grid {
+  list-style: none;
+  padding-left: 0;
+  margin: 8px 0 0;
+}
+
+.list-item {
+  position: relative;
+  min-width: 0;
+}
+
+/* Rank number in the top-left corner of the cover (ranked lists). */
+.list-rank {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  min-width: 28px;
+  padding: 2px 6px;
+  text-align: center;
+  font-weight: 700;
+  color: #0b1014;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.list-item-tools {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.list-item-button {
+  width: 32px;
+  height: 32px;
+  font: inherit;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.list-item-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.list-item-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Album page: "+ Add to list" and its box. */
+.album-actions {
+  margin-top: 14px;
+}
+
+.list-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
+  padding: 14px;
+  margin-top: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.list-picker-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.list-picker-new {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.list-picker-new input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */
@@ -1324,6 +1695,12 @@ nav .account-menu-label a.profile-link:hover {
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+
+  /* Song rating editor on phones: no indent, so the big stars fit. */
+  .tracklist li.track-editor {
+    padding-left: 4px;
+    flex-wrap: wrap;
   }
 
   /* Review box on phones: a bit less padding and slightly smaller stars (40px,
@@ -1406,6 +1783,11 @@ nav .account-menu-label a.profile-link:hover {
   .album-page-header .album-cover {
     width: 100%;
     max-width: 300px;
+  }
+
+  /* Phones: the info column is exactly as wide as the screen allows. */
+  .album-page-info {
+    align-self: stretch;
   }
 
   .album-page-title {

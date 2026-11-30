@@ -98,6 +98,7 @@ function createAlbumHeader(album, trackCount, totalLength) {
   const cover = createCoverImage(album, 500); // bigger 500px cover, from musicbrainz.js
 
   const info = document.createElement("div");
+  info.className = "album-page-info";
 
   const title = document.createElement("h1");
   title.className = "album-page-title";
@@ -119,10 +120,57 @@ function createAlbumHeader(album, trackCount, totalLength) {
   meta.className = "album-page-meta";
   meta.textContent = details.join(" · ");
 
-  info.append(title, artist, meta);
+  // Everyone's ratings of this album (filled in by showCommunityRatings, section 7).
+  const community = document.createElement("div");
+  community.className = "album-community";
+  const summary = document.createElement("p");
+  summary.className = "community-summary";
+  summary.id = "community-summary";
+  summary.textContent = "Loading ratings...";
+  const chart = document.createElement("div");
+  chart.className = "histogram community-histogram";
+  chart.id = "community-chart";
+  chart.hidden = true;
+  const low = document.createElement("span");
+  low.className = "histogram-end";
+  low.setAttribute("aria-hidden", "true");
+  low.textContent = "★";
+  const bars = document.createElement("ol");
+  bars.className = "histogram-bars";
+  bars.id = "community-histogram";
+  bars.setAttribute("aria-label", "How everyone rated this album");
+  const high = document.createElement("span");
+  high.className = "histogram-end";
+  high.setAttribute("aria-hidden", "true");
+  high.textContent = "★★★★★";
+  chart.append(low, bars, high);
+  community.append(summary, chart);
+
+  // "Add to list" (signed in only; set up by setUpAddToList, section 7b).
+  const actions = document.createElement("div");
+  actions.className = "album-actions";
+  actions.id = "album-actions";
+  actions.hidden = true;
+  const addButton = document.createElement("button");
+  addButton.type = "button";
+  addButton.className = "button button-plain";
+  addButton.id = "add-to-list-button";
+  addButton.textContent = "+ Add to list";
+  addButton.setAttribute("aria-expanded", "false");
+  addButton.setAttribute("aria-controls", "list-picker");
+  const picker = document.createElement("div");
+  picker.className = "list-picker";
+  picker.id = "list-picker";
+  picker.hidden = true;
+  actions.append(addButton, picker);
+
+  info.append(title, artist, meta, community, actions);
   header.append(cover, info);
   return header;
 }
+
+// One entry per track, used by the song ratings (section 7).
+const trackRows = [];
 
 // The tracklist. "media" is the list of discs (most albums have just one).
 function createTracklist(media) {
@@ -132,6 +180,13 @@ function createTracklist(media) {
   const heading = document.createElement("h2");
   heading.textContent = "Tracklist";
   section.append(heading);
+
+  // Signed out: "Log in to rate songs" (setUpTrackRatings shows it).
+  const note = document.createElement("p");
+  note.className = "track-rate-note";
+  note.id = "track-rate-note";
+  note.hidden = true;
+  section.append(note);
 
   if (media.length === 0) {
     const empty = document.createElement("p");
@@ -169,8 +224,26 @@ function createTracklist(media) {
       length.className = "track-length";
       length.textContent = formatLength(track.length);
 
-      item.append(number, name, length);
+      // "Rate" / "★ 4.5" button for song ratings (section 7). Hidden until we
+      // know you're signed in. A track always has a "recording" (the song).
+      const rateButton = document.createElement("button");
+      rateButton.type = "button";
+      rateButton.className = "track-rate";
+      rateButton.hidden = true;
+
+      item.append(number, name, rateButton, length);
       list.append(item);
+      if (track.recording && track.recording.id) {
+        trackRows.push({
+          recordingId: track.recording.id,
+          title: fixCapitalization(track.title),
+          item: item,
+          button: rateButton,
+          rating: 0,
+          editor: null,
+          timer: null,
+        });
+      }
     }
 
     section.append(list);
@@ -319,6 +392,7 @@ function saveRatingAndHeart() {
       const liked = currentLiked;
       if (await storeReview(rating, liked, getSavedText())) {
         showQuickMessage(savedReview ? "Saved ✓" : "Removed from your reviews", "success");
+        showCommunityRatings(); // your rating changed the average
       } else {
         // Not saved: put the stars and heart back to what IS saved, and say why.
         currentRating = savedReview ? savedReview.rating : 0;
@@ -479,6 +553,7 @@ confirmDeleteButton.addEventListener("click", function () {
     reviewText.value = "";
     updateReviewBox();
     showReviewMessage("Review deleted.");
+    showCommunityRatings();
   });
 });
 
@@ -541,7 +616,309 @@ document.addEventListener("authchange", function () {
 });
 
 
-/* ---------- 7. Load everything ----------
+/* ---------- 7. Everyone's ratings, and your song ratings ---------- */
+
+// "★ 3.8 average · 12 ratings · ♥ 5" plus a small histogram, under the album info.
+async function showCommunityRatings() {
+  const summary = document.getElementById("community-summary");
+  const chart = document.getElementById("community-chart");
+  if (!summary || !albumForReview) {
+    return;
+  }
+  const stats = await loadAlbumRatingStats(albumForReview.id); // reviews.js
+  if (stats === null) {
+    summary.textContent = "Other listeners' ratings couldn't be loaded.";
+    chart.hidden = true;
+    return;
+  }
+  if (stats.ratings === 0 && stats.likes === 0) {
+    summary.textContent = "No ratings yet.";
+    chart.hidden = true;
+    return;
+  }
+  const parts = [];
+  if (stats.ratings > 0) {
+    parts.push(`★ ${stats.average.toFixed(1)} average`, `${stats.ratings} ${stats.ratings === 1 ? "rating" : "ratings"}`);
+  }
+  if (stats.likes > 0) {
+    parts.push(`♥ ${stats.likes}`);
+  }
+  summary.textContent = parts.join(" · ");
+  chart.hidden = stats.ratings === 0;
+  fillHistogram(document.getElementById("community-histogram"), stats.counts, "rating"); // reviews.js
+}
+
+// What a track's button says: "Rate", or your rating like "★ 4.5".
+function drawTrackButton(row) {
+  const open = Boolean(row.editor);
+  row.button.textContent = row.rating > 0 ? "★ " + row.rating : "Rate";
+  row.button.classList.toggle("rated", row.rating > 0);
+  row.button.setAttribute("aria-expanded", String(open));
+  row.button.setAttribute("aria-label", row.rating > 0
+    ? `Your rating for ${row.title}: ${describeRating(row.rating)}. Change it`
+    : `Rate ${row.title}`);
+}
+
+function closeTrackEditor(row) {
+  if (row.editor) {
+    row.editor.remove();
+    row.editor = null;
+    drawTrackButton(row);
+  }
+}
+
+// Opens big stars under a track (only one track at a time).
+function openTrackEditor(row) {
+  for (const other of trackRows) {
+    if (other !== row) closeTrackEditor(other);
+  }
+  const editor = document.createElement("li");
+  editor.className = "track-editor";
+  const status = document.createElement("span");
+  status.className = "track-editor-status";
+  status.setAttribute("aria-live", "polite");
+
+  const input = createStarInput({ // reviews.js
+    rating: row.rating,
+    label: "Your rating for " + row.title,
+    onChange: function (rating) {
+      // Like the album stars: wait until you stop clicking, then save in order.
+      const previous = row.rating;
+      row.rating = rating;
+      drawTrackButton(row);
+      status.textContent = "Saving...";
+      status.className = "track-editor-status";
+      clearTimeout(row.timer);
+      row.timer = setTimeout(function () {
+        const rating = row.rating;
+        queueSave(async function () {
+          const ok = await saveTrackRating({ // reviews.js
+            albumId: albumForReview.id,
+            recordingId: row.recordingId,
+            trackTitle: row.title,
+            rating: rating,
+          });
+          if (ok) {
+            status.textContent = rating > 0 ? "Saved ✓" : "Removed";
+            status.className = "track-editor-status success";
+          } else {
+            row.rating = previous; // put it back to what's actually saved
+            input.setRating(previous);
+            status.textContent = "Not saved. " + lastReviewsError;
+            status.className = "track-editor-status error";
+          }
+          drawTrackButton(row);
+        });
+      }, 350);
+    },
+  });
+
+  editor.append(input.element, status);
+  row.item.after(editor); // right under the track
+  row.editor = editor;
+  drawTrackButton(row);
+  input.element.focus();
+}
+
+// Shows the "Rate" buttons when you're signed in (with your saved ratings),
+// or "Log in to rate songs" when you're not. Runs again on log-in/out.
+async function setUpTrackRatings() {
+  const note = document.getElementById("track-rate-note");
+  if (!note || trackRows.length === 0) {
+    return;
+  }
+  await authReady; // auth.js
+  for (const row of trackRows) {
+    closeTrackEditor(row);
+    row.rating = 0;
+  }
+
+  if (!currentUser) {
+    for (const row of trackRows) row.button.hidden = true;
+    note.hidden = false;
+    note.replaceChildren();
+    const link = document.createElement("a");
+    link.href = "login.html?" + new URLSearchParams({ next: "album.html?" + new URLSearchParams({ id: albumId }) });
+    link.textContent = "Log in";
+    note.append(link, " to rate songs.");
+    return;
+  }
+
+  const ratings = await loadMyTrackRatings(trackRows.map(function (row) { return row.recordingId; })); // reviews.js
+  if (ratings === null) {
+    note.hidden = false;
+    note.textContent = "Your song ratings couldn't be loaded. " + lastReviewsError;
+    for (const row of trackRows) row.button.hidden = true;
+    return;
+  }
+  note.hidden = true;
+  for (const row of trackRows) {
+    row.rating = ratings[row.recordingId] || 0;
+    row.button.hidden = false;
+    drawTrackButton(row);
+  }
+}
+
+// Track buttons: open or close that track's stars. (Set up once.)
+function listenToTrackButtons() {
+  for (const row of trackRows) {
+    row.button.addEventListener("click", function () {
+      if (row.editor) closeTrackEditor(row);
+      else openTrackEditor(row);
+    });
+  }
+}
+
+document.addEventListener("authchange", setUpTrackRatings);
+
+
+/* ---------- 7b. "Add to list" ----------
+   A box with a checkbox for each of your lists (ticked = this album is in it).
+   Ticking or unticking saves right away. "New list" makes a list with this album. */
+
+// The album, in the shape lists.js wants (the same fields a review has).
+function albumForList() {
+  return {
+    albumId: albumForReview.id,
+    title: albumForReview.title,
+    artist: getArtistName(albumForReview),
+    year: (albumForReview["first-release-date"] || "").slice(0, 4),
+    coverUrl: getCoverUrl(albumForReview.id, 250),
+  };
+}
+
+function setPickerMessage(text, kind) {
+  const message = document.getElementById("list-picker-message");
+  if (message) {
+    message.textContent = text;
+    message.className = "form-message " + (kind || "");
+  }
+}
+
+// One "☐ Top 10 of 2025 (private)" row.
+function createListCheckbox(list) {
+  const label = document.createElement("label");
+  label.className = "check-field";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = list.hasAlbum;
+  const name = document.createElement("span");
+  name.textContent = list.title + (list.isPublic ? "" : " (private)");
+  label.append(box, " ", name);
+
+  box.addEventListener("change", function () {
+    const wanted = box.checked;
+    box.disabled = true;
+    setPickerMessage("Saving...");
+    queueSave(async function () { // same one-at-a-time queue as the review
+      const ok = wanted
+        ? await addAlbumToList(list.id, albumForList())        // lists.js
+        : await removeAlbumFromList(list.id, albumForReview.id);
+      box.disabled = false;
+      if (ok) {
+        setPickerMessage(wanted ? `Added to “${list.title}” ✓` : `Removed from “${list.title}”`, "success");
+      } else {
+        box.checked = !wanted; // put the tick back the way it really is
+        setPickerMessage("Not saved. " + lastListsError, "error");
+      }
+    });
+  });
+  return label;
+}
+
+async function openListPicker() {
+  const picker = document.getElementById("list-picker");
+  picker.hidden = false;
+  document.getElementById("add-to-list-button").setAttribute("aria-expanded", "true");
+  picker.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "form-message";
+  loading.textContent = "Loading your lists...";
+  picker.append(loading);
+
+  const lists = await loadMyListsForAlbum(albumForReview.id); // lists.js
+  picker.replaceChildren();
+  const message = document.createElement("p");
+  message.className = "form-message";
+  message.id = "list-picker-message";
+  message.setAttribute("aria-live", "polite");
+
+  if (lists === null) {
+    picker.append(message);
+    setPickerMessage("Your lists couldn't be loaded. " + lastListsError, "error");
+    return;
+  }
+  if (lists.length === 0) {
+    const none = document.createElement("p");
+    none.className = "list-picker-empty";
+    none.textContent = "You don't have any lists yet.";
+    picker.append(none);
+  }
+  for (const list of lists) {
+    picker.append(createListCheckbox(list));
+  }
+
+  // New list, with this album in it.
+  const form = document.createElement("form");
+  form.className = "list-picker-new";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = LIST_TITLE_MAX; // lists.js
+  input.required = true;
+  input.placeholder = "New list name";
+  input.setAttribute("aria-label", "New list name");
+  const create = document.createElement("button");
+  create.type = "submit";
+  create.className = "button button-primary";
+  create.textContent = "Create";
+  form.append(input, create);
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    create.disabled = true;
+    setPickerMessage("Creating...");
+    const list = await createList({ title: title, isRanked: false, isPublic: true }); // lists.js
+    if (list && await addAlbumToList(list.id, albumForList())) {
+      list.hasAlbum = true;
+      form.before(createListCheckbox(list));
+      const none = picker.querySelector(".list-picker-empty");
+      if (none) none.remove();
+      input.value = "";
+      setPickerMessage(`Created “${title}” with this album ✓`, "success");
+    } else {
+      setPickerMessage("Not created. " + lastListsError, "error");
+    }
+    create.disabled = false;
+  });
+  picker.append(form, message);
+}
+
+function closeListPicker() {
+  document.getElementById("list-picker").hidden = true;
+  document.getElementById("add-to-list-button").setAttribute("aria-expanded", "false");
+}
+
+// Shows "+ Add to list" when you're signed in. Runs again on log-in/out.
+async function setUpAddToList() {
+  const actions = document.getElementById("album-actions");
+  if (!actions) return;
+  await authReady;
+  closeListPicker();
+  actions.hidden = !currentUser;
+}
+
+function listenToAddToList() {
+  document.getElementById("add-to-list-button").addEventListener("click", function () {
+    if (document.getElementById("list-picker").hidden) openListPicker();
+    else closeListPicker();
+  });
+}
+
+document.addEventListener("authchange", setUpAddToList);
+
+
+/* ---------- 8. Load everything ----------
    Two requests, one after the other (the rate limiter spaces them 1 second apart):
      1. The album ("release group"), plus the list of its editions.
      2. The tracklist of the edition we picked. */
@@ -584,6 +961,11 @@ async function loadAlbum() {
     albumHeaderArea.append(createAlbumHeader(album, trackCount, totalLength));
     setUpReviewBox(album); // section 6: show the review box, filled in if you reviewed this before
     tracklistArea.append(createTracklist(media));
+    showCommunityRatings(); // section 7: everyone's average + histogram
+    listenToAddToList();
+    setUpAddToList();       // section 7b: "+ Add to list" when signed in
+    listenToTrackButtons();
+    setUpTrackRatings();    // section 7: your song ratings
   } catch (error) {
     console.error(error);
     // 404 = no album with that id. 400 = the id isn't even in the right format.
