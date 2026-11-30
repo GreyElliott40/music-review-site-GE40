@@ -11,6 +11,7 @@
      signOut()                 logs out
      "authchange" event        fired on document when someone logs in or out later on
      getSiteUrl(page)          full address of a page on this site (for email links)
+     getProfileHref(username) / createProfileLink(username)   links to a public profile
      describeAuthError(error)  a readable sentence for an error from Supabase Auth
      isNetworkError(error)     true if Supabase couldn't be reached at all
    ============================================================ */
@@ -112,6 +113,22 @@ function getReturnPage() {
 }
 
 
+// Address of someone's public profile, e.g. "profile.html?u=grey_40".
+function getProfileHref(username) {
+  return "profile.html?" + new URLSearchParams({ u: username });
+}
+
+// A link showing "@username" that goes to that user's profile. textContent keeps
+// the username as plain text.
+function createProfileLink(username) {
+  const link = document.createElement("a");
+  link.className = "profile-link";
+  link.href = getProfileHref(username);
+  link.textContent = "@" + username;
+  return link;
+}
+
+
 // Draws the account area in the header (layout.js makes the empty <span id="auth-area">).
 // Usernames are typed by users, so they're inserted with textContent, never innerHTML.
 function renderAuthArea() {
@@ -157,11 +174,20 @@ function renderAuthArea() {
   const panel = document.createElement("div");
   panel.className = "account-menu-panel";
 
-  // "Signed in as @name" at the top of the menu (on phones, the only place the full name shows).
+  // "Signed in as @name" at the top of the menu (on phones, the only place the
+  // full name shows). The name links to your profile, like usernames everywhere.
   const signedInAs = document.createElement("p");
   signedInAs.className = "account-menu-label";
-  signedInAs.textContent = username ? "Signed in as @" + username : "Signed in";
-  panel.append(signedInAs);
+  if (username) {
+    signedInAs.append("Signed in as ", createProfileLink(username));
+    const profileItem = document.createElement("a");
+    profileItem.href = getProfileHref(username);
+    profileItem.textContent = "Your profile";
+    panel.append(signedInAs, profileItem);
+  } else {
+    signedInAs.textContent = "Signed in";
+    panel.append(signedInAs);
+  }
 
   if (!profileLoadFailed && !(currentProfile && currentProfile.username)) {
     const pick = document.createElement("a");
