@@ -61,6 +61,15 @@
       <a class="button button-plain" href="login.html?mode=signup&amp;next=my-reviews.html">Create an account</a>
     </div>
 
+    <!-- Reviews | Lists. profile.js switches between them and keeps the choice in the
+         address (&tab=lists). -->
+    <div class="profile-tabs" id="profile-tabs" role="tablist" hidden>
+      <button type="button" class="profile-tab" role="tab" id="tab-reviews" aria-controls="reviews-panel" aria-selected="true">Reviews</button>
+      <button type="button" class="profile-tab" role="tab" id="tab-lists" aria-controls="lists-panel" aria-selected="false">Lists</button>
+    </div>
+
+    <div id="reviews-panel" role="tabpanel" aria-labelledby="tab-reviews">
+
     <!-- Reviews saved in this browser before accounts existed, not yet in the account. -->
     <div class="import-bar" id="import-bar" hidden>
       <p id="import-text"></p>
@@ -135,6 +144,24 @@
 
     <!-- The review cards. -->
     <div class="results-grid review-grid" id="review-grid"></div>
+    </div>
+
+    <!-- LISTS: this person's lists (private ones only for their owner). -->
+    <div id="lists-panel" role="tabpanel" aria-labelledby="tab-lists" hidden>
+      <!-- Your own profile only: make a new list. -->
+      <form class="new-list-form" id="new-list-form" hidden>
+        <label class="form-field">
+          <span>New list</span>
+          <input type="text" id="new-list-title" maxlength="100" required placeholder="e.g. Top 10 albums of 2025">
+        </label>
+        <label class="check-field"><input type="checkbox" id="new-list-ranked"> Ranked (numbered, in your order)</label>
+        <label class="check-field"><input type="checkbox" id="new-list-public" checked> Public (anyone can see it)</label>
+        <button type="submit" class="button button-primary">Create list</button>
+        <p class="form-message" id="new-list-message" aria-live="polite"></p>
+      </form>
+      <p class="status-message" id="lists-status" aria-live="polite"></p>
+      <div class="list-cards" id="list-cards"></div>
+    </div>
 
   </main>
 
@@ -154,6 +181,7 @@
   <script src="auth.js"></script>
   <script src="musicbrainz.js"></script>
   <script src="reviews.js"></script>
+  <script src="lists.js"></script>
   <script src="profile.js"></script>
 
 </body>

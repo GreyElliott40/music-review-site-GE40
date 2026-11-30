@@ -98,6 +98,7 @@ function createAlbumHeader(album, trackCount, totalLength) {
   const cover = createCoverImage(album, 500); // bigger 500px cover, from musicbrainz.js
 
   const info = document.createElement("div");
+  info.className = "album-page-info";
 
   const title = document.createElement("h1");
   title.className = "album-page-title";
@@ -145,7 +146,25 @@ function createAlbumHeader(album, trackCount, totalLength) {
   chart.append(low, bars, high);
   community.append(summary, chart);
 
-  info.append(title, artist, meta, community);
+  // "Add to list" (signed in only; set up by setUpAddToList, section 7b).
+  const actions = document.createElement("div");
+  actions.className = "album-actions";
+  actions.id = "album-actions";
+  actions.hidden = true;
+  const addButton = document.createElement("button");
+  addButton.type = "button";
+  addButton.className = "button button-plain";
+  addButton.id = "add-to-list-button";
+  addButton.textContent = "+ Add to list";
+  addButton.setAttribute("aria-expanded", "false");
+  addButton.setAttribute("aria-controls", "list-picker");
+  const picker = document.createElement("div");
+  picker.className = "list-picker";
+  picker.id = "list-picker";
+  picker.hidden = true;
+  actions.append(addButton, picker);
+
+  info.append(title, artist, meta, community, actions);
   header.append(cover, info);
   return header;
 }
@@ -753,6 +772,152 @@ function listenToTrackButtons() {
 document.addEventListener("authchange", setUpTrackRatings);
 
 
+/* ---------- 7b. "Add to list" ----------
+   A box with a checkbox for each of your lists (ticked = this album is in it).
+   Ticking or unticking saves right away. "New list" makes a list with this album. */
+
+// The album, in the shape lists.js wants (the same fields a review has).
+function albumForList() {
+  return {
+    albumId: albumForReview.id,
+    title: albumForReview.title,
+    artist: getArtistName(albumForReview),
+    year: (albumForReview["first-release-date"] || "").slice(0, 4),
+    coverUrl: getCoverUrl(albumForReview.id, 250),
+  };
+}
+
+function setPickerMessage(text, kind) {
+  const message = document.getElementById("list-picker-message");
+  if (message) {
+    message.textContent = text;
+    message.className = "form-message " + (kind || "");
+  }
+}
+
+// One "☐ Top 10 of 2025 (private)" row.
+function createListCheckbox(list) {
+  const label = document.createElement("label");
+  label.className = "check-field";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = list.hasAlbum;
+  const name = document.createElement("span");
+  name.textContent = list.title + (list.isPublic ? "" : " (private)");
+  label.append(box, " ", name);
+
+  box.addEventListener("change", function () {
+    const wanted = box.checked;
+    box.disabled = true;
+    setPickerMessage("Saving...");
+    queueSave(async function () { // same one-at-a-time queue as the review
+      const ok = wanted
+        ? await addAlbumToList(list.id, albumForList())        // lists.js
+        : await removeAlbumFromList(list.id, albumForReview.id);
+      box.disabled = false;
+      if (ok) {
+        setPickerMessage(wanted ? `Added to “${list.title}” ✓` : `Removed from “${list.title}”`, "success");
+      } else {
+        box.checked = !wanted; // put the tick back the way it really is
+        setPickerMessage("Not saved. " + lastListsError, "error");
+      }
+    });
+  });
+  return label;
+}
+
+async function openListPicker() {
+  const picker = document.getElementById("list-picker");
+  picker.hidden = false;
+  document.getElementById("add-to-list-button").setAttribute("aria-expanded", "true");
+  picker.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "form-message";
+  loading.textContent = "Loading your lists...";
+  picker.append(loading);
+
+  const lists = await loadMyListsForAlbum(albumForReview.id); // lists.js
+  picker.replaceChildren();
+  const message = document.createElement("p");
+  message.className = "form-message";
+  message.id = "list-picker-message";
+  message.setAttribute("aria-live", "polite");
+
+  if (lists === null) {
+    picker.append(message);
+    setPickerMessage("Your lists couldn't be loaded. " + lastListsError, "error");
+    return;
+  }
+  if (lists.length === 0) {
+    const none = document.createElement("p");
+    none.className = "list-picker-empty";
+    none.textContent = "You don't have any lists yet.";
+    picker.append(none);
+  }
+  for (const list of lists) {
+    picker.append(createListCheckbox(list));
+  }
+
+  // New list, with this album in it.
+  const form = document.createElement("form");
+  form.className = "list-picker-new";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = LIST_TITLE_MAX; // lists.js
+  input.required = true;
+  input.placeholder = "New list name";
+  input.setAttribute("aria-label", "New list name");
+  const create = document.createElement("button");
+  create.type = "submit";
+  create.className = "button button-primary";
+  create.textContent = "Create";
+  form.append(input, create);
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    create.disabled = true;
+    setPickerMessage("Creating...");
+    const list = await createList({ title: title, isRanked: false, isPublic: true }); // lists.js
+    if (list && await addAlbumToList(list.id, albumForList())) {
+      list.hasAlbum = true;
+      form.before(createListCheckbox(list));
+      const none = picker.querySelector(".list-picker-empty");
+      if (none) none.remove();
+      input.value = "";
+      setPickerMessage(`Created “${title}” with this album ✓`, "success");
+    } else {
+      setPickerMessage("Not created. " + lastListsError, "error");
+    }
+    create.disabled = false;
+  });
+  picker.append(form, message);
+}
+
+function closeListPicker() {
+  document.getElementById("list-picker").hidden = true;
+  document.getElementById("add-to-list-button").setAttribute("aria-expanded", "false");
+}
+
+// Shows "+ Add to list" when you're signed in. Runs again on log-in/out.
+async function setUpAddToList() {
+  const actions = document.getElementById("album-actions");
+  if (!actions) return;
+  await authReady;
+  closeListPicker();
+  actions.hidden = !currentUser;
+}
+
+function listenToAddToList() {
+  document.getElementById("add-to-list-button").addEventListener("click", function () {
+    if (document.getElementById("list-picker").hidden) openListPicker();
+    else closeListPicker();
+  });
+}
+
+document.addEventListener("authchange", setUpAddToList);
+
+
 /* ---------- 8. Load everything ----------
    Two requests, one after the other (the rate limiter spaces them 1 second apart):
      1. The album ("release group"), plus the list of its editions.
@@ -797,6 +962,8 @@ async function loadAlbum() {
     setUpReviewBox(album); // section 6: show the review box, filled in if you reviewed this before
     tracklistArea.append(createTracklist(media));
     showCommunityRatings(); // section 7: everyone's average + histogram
+    listenToAddToList();
+    setUpAddToList();       // section 7b: "+ Add to list" when signed in
     listenToTrackButtons();
     setUpTrackRatings();    // section 7: your song ratings
   } catch (error) {

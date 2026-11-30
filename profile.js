@@ -45,6 +45,12 @@ const USERNAME_FORMAT = /^[a-z0-9_]{3,20}$/; // same rule as supabase/schema.sql
 
 // Whose profile? From the address: profile.html?u=grey_40 (usernames are lowercase).
 const requestedUsername = (new URLSearchParams(window.location.search).get("u") || "").trim().toLowerCase();
+
+// Which tab: profile.html?u=grey_40&tab=lists shows the Lists tab.
+let currentTab = new URLSearchParams(window.location.search).get("tab") === "lists" ? "lists" : "reviews";
+const profileTabs = document.getElementById("profile-tabs");
+const reviewsPanel = document.getElementById("reviews-panel");
+const listsPanel = document.getElementById("lists-panel");
 const SORT_OPTIONS = ["recent", "highest", "lowest", "artist", "year"];
 
 // Every possible rating: 0.5, 1, 1.5 ... 5.
@@ -82,6 +88,7 @@ function readViewFromAddress() {
 function saveViewToAddress() {
   const params = new URLSearchParams();
   params.set("u", profileUser ? profileUser.username : requestedUsername);
+  if (currentTab === "lists") params.set("tab", "lists");
   if (view.sort !== "recent") params.set("sort", view.sort);
   if (view.likedOnly) params.set("liked", "1");
   if (view.minRating > 0) params.set("min", view.minRating);
@@ -436,6 +443,105 @@ function isMyProfile() {
 }
 
 
+/* ---------- 8c. Tabs: Reviews | Lists ---------- */
+
+function showTab(tab) {
+  currentTab = tab;
+  document.getElementById("tab-reviews").setAttribute("aria-selected", String(tab === "reviews"));
+  document.getElementById("tab-lists").setAttribute("aria-selected", String(tab === "lists"));
+  reviewsPanel.hidden = tab !== "reviews";
+  listsPanel.hidden = tab !== "lists";
+  saveViewToAddress();
+  if (tab === "lists") {
+    loadListsPanel();
+  }
+}
+
+document.getElementById("tab-reviews").addEventListener("click", function () { showTab("reviews"); });
+document.getElementById("tab-lists").addEventListener("click", function () { showTab("lists"); });
+
+// One list as a card: up to 4 little covers, title, "12 albums · Ranked · Private",
+// and the start of the description. Links to list.html?id=...
+function createListCard(list) {
+  const card = document.createElement("a");
+  card.className = "list-card";
+  card.href = getListHref(list.id); // lists.js
+
+  const strip = document.createElement("div");
+  strip.className = "list-card-covers";
+  if (list.covers.length === 0) {
+    strip.append(createNoCoverBox()); // musicbrainz.js
+  }
+  for (const url of list.covers) {
+    const cover = createCoverFromUrl(url, ""); // decoration: the title says what it is
+    if (cover.tagName === "IMG") cover.loading = "lazy";
+    strip.append(cover);
+  }
+
+  const title = document.createElement("h3");
+  title.className = "list-card-title";
+  title.textContent = list.title;
+
+  const meta = document.createElement("p");
+  meta.className = "list-card-meta";
+  const parts = [list.itemCount + (list.itemCount === 1 ? " album" : " albums")];
+  if (list.isRanked) parts.push("Ranked");
+  if (!list.isPublic) parts.push("Private");
+  meta.textContent = parts.join(" · ");
+
+  card.append(strip, title, meta);
+  if (list.description) {
+    const description = document.createElement("p");
+    description.className = "list-card-description";
+    description.textContent = list.description.length > 120 ? list.description.slice(0, 120).trimEnd() + "…" : list.description;
+    card.append(description);
+  }
+  return card;
+}
+
+async function loadListsPanel() {
+  const status = document.getElementById("lists-status");
+  const cards = document.getElementById("list-cards");
+  document.getElementById("new-list-form").hidden = !isMyProfile();
+  status.textContent = "Loading lists...";
+  status.classList.remove("error");
+  const lists = await loadListsForUser(profileUser.id); // lists.js (private ones only if they're yours)
+  cards.replaceChildren();
+  if (lists === null) {
+    status.textContent = "The lists couldn't be loaded. " + lastListsError;
+    status.classList.add("error");
+    return;
+  }
+  status.textContent = lists.length > 0 ? "" : (isMyProfile()
+    ? "You haven't made any lists yet. Make one above, or from any album page."
+    : `@${profileUser.username} hasn't made any public lists yet.`);
+  for (const list of lists) {
+    cards.append(createListCard(list));
+  }
+}
+
+// New list (your own profile): create it, then open it.
+document.getElementById("new-list-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const message = document.getElementById("new-list-message");
+  const title = document.getElementById("new-list-title").value.trim();
+  if (!title) return;
+  message.textContent = "Creating...";
+  message.className = "form-message";
+  const list = await createList({ // lists.js
+    title: title,
+    isRanked: document.getElementById("new-list-ranked").checked,
+    isPublic: document.getElementById("new-list-public").checked,
+  });
+  if (list) {
+    window.location.href = getListHref(list.id);
+  } else {
+    message.textContent = "Not created. " + lastListsError;
+    message.className = "form-message error";
+  }
+});
+
+
 /* ---------- 9. Reviews saved in this browser before accounts ----------
    If there are any that aren't in your account yet, show a bar offering to add
    them. Adding them copies them; the browser copy is never changed or deleted. */
@@ -471,6 +577,8 @@ importButton.addEventListener("click", async function () {
 /* ---------- 10. Load the page ---------- */
 function hideEverything() {
   profileHeader.hidden = true;
+  profileTabs.hidden = true;
+  listsPanel.hidden = true;
   ownerNote.hidden = true;
   notFound.hidden = true;
   signedOutPanel.hidden = true;
@@ -533,6 +641,14 @@ async function loadPage() {
     profileUser = data;
   }
   showProfileHeader();
+  profileTabs.hidden = false;
+  reviewsPanel.hidden = currentTab !== "reviews";
+  listsPanel.hidden = currentTab !== "lists";
+  document.getElementById("tab-reviews").setAttribute("aria-selected", String(currentTab === "reviews"));
+  document.getElementById("tab-lists").setAttribute("aria-selected", String(currentTab === "lists"));
+  if (currentTab === "lists") {
+    loadListsPanel();
+  }
 
   if (allReviews.length === 0) {
     setStatus("Loading reviews...");
