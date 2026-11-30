@@ -1215,6 +1215,73 @@ a.button {
 }
 
 
+/* ---------- 12c. Profile page (profile.html) ---------- */
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 32px 0 12px;
+}
+
+/* Big round letter, like the small one in the header menu. */
+.profile-avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0b1014;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.profile-heading {
+  min-width: 0;  /* lets a very long name wrap instead of widening the page */
+}
+
+.profile-heading .profile-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-meta {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+
+.owner-note {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* "@username" links (header menu, log-in page). */
+a.profile-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a.profile-link:hover {
+  text-decoration: underline;
+}
+
+/* Inside the header menu, the "@name" link is part of a sentence, not a menu row. */
+nav .account-menu-label a.profile-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+}
+
+nav .account-menu-label a.profile-link:hover {
+  background: none;
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */

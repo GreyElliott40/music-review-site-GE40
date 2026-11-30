@@ -95,8 +95,13 @@ function showSignedIn(profile) {
   importPanel.hidden = true;
   signedInPanel.hidden = false;
   authTitle.textContent = "You're logged in";
-  document.getElementById("signed-in-text").textContent =
-    profile && profile.username ? `You're logged in as @${profile.username}.` : "You're logged in.";
+  const text = document.getElementById("signed-in-text");
+  if (profile && profile.username) {
+    // append() adds text and elements; createProfileLink (auth.js) links the name.
+    text.replaceChildren("You're logged in as ", createProfileLink(profile.username), ".");
+  } else {
+    text.textContent = "You're logged in.";
+  }
   document.getElementById("continue-link").href = nextPage;
 }
 

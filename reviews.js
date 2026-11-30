@@ -98,16 +98,18 @@ function requireSignedIn() {
 }
 
 
-/* ---------- 3. Load the signed-in user's reviews ----------
-   Returns an object keyed by album id: { "9162580e-...": review, ... }
-   ({} if there are none), or null if it failed.
-   Pass an album id to load just that album's review.
-   Note: everyone's reviews are public, so we MUST ask only for this user's rows. */
-async function loadAllReviews(onlyAlbumId) {
-  if (!requireSignedIn()) {
+/* ---------- 3. Load reviews ----------
+   Both return an object keyed by album id: { "9162580e-...": review, ... }
+   ({} if there are none), or null if it failed (reason in lastReviewsError).
+   Reviews are public, so every query MUST say whose reviews it wants. */
+
+// Anyone's reviews (for profile pages). Works signed out too.
+async function loadReviewsForUser(userId, onlyAlbumId) {
+  if (!supabaseClient) {
+    lastReviewsError = "The Supabase library didn't load. Try reloading the page.";
     return null;
   }
-  let query = supabaseClient.from("reviews").select(REVIEW_COLUMNS).eq("user_id", currentUser.id);
+  let query = supabaseClient.from("reviews").select(REVIEW_COLUMNS).eq("user_id", userId);
   if (onlyAlbumId) {
     query = query.eq("album_id", onlyAlbumId);
   }
@@ -122,6 +124,14 @@ async function loadAllReviews(onlyAlbumId) {
     reviews[row.album_id] = rowToReview(row);
   }
   return reviews;
+}
+
+// The signed-in user's own reviews. Pass an album id to load just that album's review.
+async function loadAllReviews(onlyAlbumId) {
+  if (!requireSignedIn()) {
+    return null;
+  }
+  return loadReviewsForUser(currentUser.id, onlyAlbumId);
 }
 
 
