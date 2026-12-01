@@ -918,6 +918,155 @@ function listenToAddToList() {
 document.addEventListener("authchange", setUpAddToList);
 
 
+/* ---------- 7c. Other people's reviews (below the tracklist) ----------
+   Everyone's entries for this album come in ONE request (loadAlbumReviews in
+   reviews.js). Split into:
+     - written reviews (with text): newest first, as cards
+     - rated without text: "Also rated by", a compact list
+   Left out: your own entry (it's in "Your review" above) and heart-only entries
+   (hearts aren't shown here, so there'd be nothing to show; Grey's choice:
+   you see who liked an album on their profile). Shown 10 / 20 at a time. */
+
+const REVIEWS_PER_PAGE = 10;
+const RATINGS_PER_PAGE = 20;
+const REVIEW_PREVIEW_LENGTH = 300; // characters before "Read more"
+
+// Each load gets a number. If you log in or out while one is still loading,
+// the older one's answer is thrown away when it arrives (it's out of date).
+let reviewsLoadNumber = 0;
+
+// "@grey_40" linking to their profile (or their display name, once people can set one).
+// Someone who hasn't chosen a username yet has no profile page: plain text instead.
+function createAuthorName(entry) {
+  if (!entry.username) {
+    const name = document.createElement("span");
+    name.className = "community-author";
+    name.textContent = entry.displayName || "A Flipside member";
+    return name;
+  }
+  const link = createProfileLink(entry.username); // auth.js: "@username", plain text
+  link.classList.add("community-author");
+  if (entry.displayName) {
+    link.textContent = entry.displayName;
+  }
+  return link;
+}
+
+// The line on top of every entry: round initial, name, stars (if rated), date.
+function createEntryHeader(entry) {
+  const header = document.createElement("div");
+  header.className = "community-entry-header";
+
+  const avatar = document.createElement("span");
+  avatar.className = "community-avatar";
+  avatar.setAttribute("aria-hidden", "true"); // the name right after it says the same thing
+  avatar.textContent = (entry.displayName || entry.username || "?").charAt(0).toUpperCase();
+  header.append(avatar, createAuthorName(entry));
+
+  if (entry.rating > 0) {
+    header.append(createStarDisplay(entry.rating)); // reviews.js
+  }
+
+  const date = document.createElement("span");
+  date.className = "community-date";
+  date.textContent = formatReviewDate(entry.savedAt); // reviews.js
+  header.append(date);
+  return header;
+}
+
+// A written review: header line + the text (with "Read more" if it's long).
+function createCommunityReview(entry) {
+  const item = document.createElement("li");
+  item.className = "community-review";
+  item.append(createEntryHeader(entry), createReviewText(entry.text, REVIEW_PREVIEW_LENGTH)); // reviews.js
+  return item;
+}
+
+// A rating without text: just the header line.
+function createRatedByRow(entry) {
+  const item = document.createElement("li");
+  item.className = "rated-by-row";
+  item.append(createEntryHeader(entry));
+  return item;
+}
+
+// Puts the first `perPage` entries in the list, and makes the button add the
+// next `perPage` each time it's clicked (it hides once everything is shown).
+function showInPages(list, button, entries, perPage, createItem) {
+  list.replaceChildren();
+  let shown = 0;
+  function showNextPage() {
+    for (const entry of entries.slice(shown, shown + perPage)) {
+      list.append(createItem(entry));
+    }
+    shown = Math.min(shown + perPage, entries.length);
+    button.hidden = shown >= entries.length;
+  }
+  // "onclick =" (not addEventListener) REPLACES the button's previous handler,
+  // so reloading the list after logging in doesn't stack up old handlers.
+  button.onclick = showNextPage;
+  showNextPage();
+}
+
+async function showCommunityReviews() {
+  const section = document.getElementById("community-reviews");
+  const heading = document.getElementById("community-reviews-heading");
+  const status = document.getElementById("community-reviews-status");
+  const reviewList = document.getElementById("community-review-list");
+  const moreReviewsButton = document.getElementById("more-reviews-button");
+  const ratedBy = document.getElementById("rated-by");
+  if (!albumForReview) {
+    return; // the album hasn't loaded
+  }
+
+  const thisLoad = ++reviewsLoadNumber;
+  section.hidden = false;
+  status.textContent = "Loading reviews...";
+  status.classList.remove("error");
+
+  await authReady; // auth.js: we need to know who you are to leave your own review out
+  const entries = await loadAlbumReviews(albumForReview.id); // reviews.js
+  if (thisLoad !== reviewsLoadNumber) {
+    return; // a newer load started while this one was waiting
+  }
+
+  if (entries === null) {
+    heading.textContent = "Reviews";
+    status.textContent = "Reviews couldn't be loaded. " + lastReviewsError;
+    status.classList.add("error");
+    reviewList.replaceChildren();
+    moreReviewsButton.hidden = true;
+    ratedBy.hidden = true;
+    return;
+  }
+
+  // filter() keeps the entries for which the function returns true.
+  const others = entries.filter(function (entry) {
+    return !(currentUser && entry.userId === currentUser.id);
+  });
+  const written = others.filter(function (entry) { return entry.text !== ""; });
+  const ratedOnly = others.filter(function (entry) { return entry.text === "" && entry.rating > 0; });
+
+  heading.textContent = written.length > 0 ? `Reviews (${written.length})` : "Reviews";
+  if (written.length > 0) {
+    status.textContent = "";
+  } else if (ratedOnly.length > 0) {
+    status.textContent = "No written reviews yet.";
+  } else {
+    status.textContent = currentUser ? "No one else has reviewed this album yet." : "No one has reviewed this album yet.";
+  }
+  showInPages(reviewList, moreReviewsButton, written, REVIEWS_PER_PAGE, createCommunityReview);
+
+  ratedBy.hidden = ratedOnly.length === 0;
+  document.getElementById("rated-by-heading").textContent = `Also rated by (${ratedOnly.length})`;
+  showInPages(document.getElementById("rated-by-list"), document.getElementById("more-ratings-button"),
+    ratedOnly, RATINGS_PER_PAGE, createRatedByRow);
+}
+
+// Logged in or out: your own entry moves out of (or back into) the list.
+document.addEventListener("authchange", showCommunityReviews);
+
+
 /* ---------- 8. Load everything ----------
    Two requests, one after the other (the rate limiter spaces them 1 second apart):
      1. The album ("release group"), plus the list of its editions.
@@ -966,6 +1115,7 @@ async function loadAlbum() {
     setUpAddToList();       // section 7b: "+ Add to list" when signed in
     listenToTrackButtons();
     setUpTrackRatings();    // section 7: your song ratings
+    showCommunityReviews(); // section 7c: other people's reviews, below the tracklist
   } catch (error) {
     console.error(error);
     // 404 = no album with that id. 400 = the id isn't even in the right format.

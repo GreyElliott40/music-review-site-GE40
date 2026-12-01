@@ -332,6 +332,7 @@ nav a[aria-current="page"] {
 /* Small all-caps section headings: "RESULTS" on the search page, "TRACKLIST" on the album page. */
 .results-section h2,
 .tracklist-section h2,
+.community-reviews h2,
 .review-box h2 {
   font-size: 0.85rem;
   text-transform: uppercase;
@@ -1653,6 +1654,86 @@ nav .account-menu-label a.profile-link:hover {
 }
 
 
+/* ---------- 12f. Other people's reviews (album page, below the tracklist) ---------- */
+
+.community-reviews {
+  margin-bottom: 48px;
+}
+
+.community-reviews-status.error {
+  color: var(--danger);
+}
+
+/* No browser numbers on these lists; each entry has a line under it. */
+.community-review-list,
+.rated-by-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.community-review {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Initial · @name · stars · date, on one line (wraps on narrow screens). */
+.community-entry-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;            /* 6px between wrapped lines, 10px between items */
+  min-width: 0;
+}
+
+/* Small round initial, like a mini version of the profile page's. */
+.community-avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0b1014;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.community-author {
+  overflow-wrap: anywhere;  /* a long display name breaks instead of overflowing */
+}
+
+.community-date {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* The review text lines up with the name (28px initial + 10px gap). */
+.community-review .review-card-text {
+  font-size: 0.95rem;
+  margin: 8px 0 0 38px;
+}
+
+.rated-by-heading {
+  margin: 32px 0 4px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+.rated-by-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.show-more-button {
+  margin-top: 14px;
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */
@@ -1792,5 +1873,10 @@ nav .account-menu-label a.profile-link:hover {
 
   .album-page-title {
     font-size: 1.5rem;
+  }
+
+  /* Phones: review text uses the full width instead of lining up with the name. */
+  .community-review .review-card-text {
+    margin-left: 0;
   }
 }
