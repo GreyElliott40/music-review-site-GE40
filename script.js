@@ -4,6 +4,7 @@
    JavaScript = what the page DOES when you interact with it.
    Shared helpers (waitForRateLimit, fetchFromMusicBrainz, getArtistName,
    getYear, createCoverImage) live in musicbrainz.js, which loads first.
+   fetchAlbumListeners (popularity) lives in listenbrainz.js.
    ============================================================ */
 
 
@@ -96,9 +97,96 @@ async function searchAlbums(text, matchEveryWord) {
   // bundles every version of an album (CD, vinyl, deluxe...) so each album shows up once.
   const data = await fetchFromMusicBrainz("release-group/", {
     query: buildQuery(text, matchEveryWord),
-    limit: "24", // at most 24 results
+    // Up to 100 candidates (still one request). rankResults() below re-orders
+    // them by match + popularity and keeps the best 24.
+    limit: "100",
   });
   return data["release-groups"]; // the list (array) of albums
+}
+
+
+/* ---------- 3b. Rank the results: how well they match + how popular they are ----------
+   MusicBrainz ranks by text match only, so for "dude ranch" a little-known
+   cover album can come before blink-182's Dude Ranch: the titles match equally.
+   The fix: ask ListenBrainz how many people listen to each album, and rank by
+     1. how many of the words you typed the album has (title or artist). More words
+        always wins, so a famous album that's a weaker match can't jump ahead.
+     2. then: match score + POPULARITY_WEIGHT × log10(listeners + 1)
+        "match score" is MusicBrainz's 0–100 score, raised to 100 when the title or
+        the artist is exactly what you typed (MusicBrainz scores Nirvana's
+        "Nevermind" only 51 for "nevermind": albums BY a band called Nevermind
+        score higher because of the artist boost in buildQuery()).
+        log10 squeezes big numbers: 10 listeners → +15, 1,000 → +45,
+        100,000 → +75. So popularity decides between similar matches but can't
+        bury a much better one.
+   Albums ListenBrainz has no data for get +0: they keep their match order and
+   land just below equally matching albums that have data. */
+
+const POPULARITY_WEIGHT = 15;
+const RESULTS_SHOWN = 24;
+
+// Splits text into simple lowercase words for comparing what you typed with titles:
+// accents removed ("DeBÍ" → "debi"), "&" read as "and", apostrophes dropped
+// ("What's" → "whats"), and anything that isn't a letter or digit is a gap
+// ("blink‐182" → "blink", "182").
+// \p{M} = accent marks, \p{L} = any letter (any alphabet), \p{N} = any digit.
+// The "u" flag is needed for these \p{...} patterns.
+function searchWords(text) {
+  return text.toLowerCase()
+    .normalize("NFD")               // "í" becomes "i" + a separate accent mark...
+    .replace(/\p{M}/gu, "")         // ...and this deletes the accent marks
+    .replace(/&/g, " and ")
+    .replace(/['’‘`]/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);               // drop empty strings left by leading/trailing gaps
+}
+
+// Re-orders the albums (best first) and returns the top 24. If popularity data
+// isn't available, returns MusicBrainz's own order (the search worked before
+// popularity existed, so it still does without it).
+async function rankResults(albums, text) {
+  const listeners = await fetchAlbumListeners(albums.map(function (album) { return album.id; })); // listenbrainz.js
+  if (listeners === null) {
+    return albums.slice(0, RESULTS_SHOWN);
+  }
+
+  // try/catch: popularity is an extra. If anything here goes wrong,
+  // show the plain MusicBrainz order instead of breaking the search.
+  try {
+    const typedWords = searchWords(text);
+    const typedPhrase = typedWords.join(" ");
+
+    const scored = albums.map(function (album, index) {
+      const titleWords = searchWords(album.title);
+      const artistWords = searchWords(getArtistName(album));
+      const albumWords = titleWords.concat(artistWords);
+
+      // 1. How many typed words the album has. startsWith, so a half-typed
+      //    "radioh" still counts for "radiohead".
+      const wordsFound = typedWords.filter(function (typed) {
+        return albumWords.some(function (word) { return word.startsWith(typed); });
+      }).length;
+
+      // 2. Match score (100 for an exact title or artist) + popularity.
+      const isExact = titleWords.join(" ") === typedPhrase || artistWords.join(" ") === typedPhrase;
+      const match = isExact ? 100 : (album.score || 0);
+      const popularity = POPULARITY_WEIGHT * Math.log10((listeners[album.id] || 0) + 1);
+
+      return { album: album, index: index, wordsFound: wordsFound, total: match + popularity };
+    });
+
+    // sort() compares two items at a time: a negative number puts a first.
+    // "||" moves on to the next rule only when the one before is a tie (0).
+    scored.sort(function (a, b) {
+      return (b.wordsFound - a.wordsFound)  // more typed words found first
+        || (b.total - a.total)              // then higher match + popularity
+        || (a.index - b.index);             // then MusicBrainz's order
+    });
+    return scored.slice(0, RESULTS_SHOWN).map(function (item) { return item.album; });
+  } catch (error) {
+    console.warn("Ranking by popularity failed:", error);
+    return albums.slice(0, RESULTS_SHOWN);
+  }
 }
 
 
@@ -215,6 +303,10 @@ async function runSearch(text) {
     if (albums.length === 0) {
       showMessage(`No albums found for "${text}". Try different words.`);
     } else {
+      // Best 24 by match + popularity (or MusicBrainz's order if ListenBrainz
+      // doesn't answer within 5 seconds). The message still says "Searching..."
+      // while this runs.
+      albums = await rankResults(albums, text);
       if (showingCloseMatches) {
         showMessage(`No exact matches for "${text}". Here are the closest matches:`);
       } else {
