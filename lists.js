@@ -35,6 +35,7 @@ function rowToList(row) {
     description: row.description || "",
     isRanked: row.is_ranked,
     isPublic: row.is_public,
+    createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
@@ -59,6 +60,47 @@ function getListHref(listId) {
 }
 
 
+// One list as a card: up to 4 little covers, title, "12 albums · Ranked · Private",
+// and the start of the description. Links to list.html?id=...
+// Used on profiles (Lists tab) and the Feed page.
+function createListCard(list) {
+  const card = document.createElement("a");
+  card.className = "list-card";
+  card.href = getListHref(list.id);
+
+  const strip = document.createElement("div");
+  strip.className = "list-card-covers";
+  if (list.covers.length === 0) {
+    strip.append(createNoCoverBox()); // musicbrainz.js
+  }
+  for (const url of list.covers) {
+    const cover = createCoverFromUrl(url, ""); // decoration: the title says what it is
+    if (cover.tagName === "IMG") cover.loading = "lazy";
+    strip.append(cover);
+  }
+
+  const title = document.createElement("h3");
+  title.className = "list-card-title";
+  title.textContent = list.title;
+
+  const meta = document.createElement("p");
+  meta.className = "list-card-meta";
+  const parts = [list.itemCount + (list.itemCount === 1 ? " album" : " albums")];
+  if (list.isRanked) parts.push("Ranked");
+  if (!list.isPublic) parts.push("Private");
+  meta.textContent = parts.join(" · ");
+
+  card.append(strip, title, meta);
+  if (list.description) {
+    const description = document.createElement("p");
+    description.className = "list-card-description";
+    description.textContent = list.description.length > 120 ? list.description.slice(0, 120).trimEnd() + "…" : list.description;
+    card.append(description);
+  }
+  return card;
+}
+
+
 /* ---------- Reading ---------- */
 
 // Someone's lists, newest change first, each with itemCount and up to 4 cover
@@ -77,23 +119,59 @@ async function loadListsForUser(userId) {
     return null;
   }
   const result = lists.data.map(rowToList);
-  if (result.length === 0) {
-    return result;
+  return await addCountsAndCovers(result) ? result : null;
+}
+
+// Gives each list its itemCount and up to 4 cover addresses (for the little
+// cover strip), with ONE request for the albums of all the lists. true/false.
+async function addCountsAndCovers(lists) {
+  if (lists.length === 0) {
+    return true;
   }
-  // One request for the albums of all these lists, to count them and pick covers.
   const items = await supabaseClient.from("list_items").select("list_id, cover_url, position")
-    .in("list_id", result.map(function (list) { return list.id; }))
+    .in("list_id", lists.map(function (list) { return list.id; }))
     .order("position", { ascending: true });
   if (items.error) {
     listsFailed(items.error, items.status);
-    return null;
+    return false;
   }
-  for (const list of result) {
+  for (const list of lists) {
     const mine = items.data.filter(function (item) { return item.list_id === list.id; });
     list.itemCount = mine.length;
     list.covers = mine.slice(0, 4).map(function (item) { return item.cover_url || ""; });
   }
-  return result;
+  return true;
+}
+
+// The newest PUBLIC lists made by any of these users (the Feed page), newest
+// first, each with its owner { username, displayName }, itemCount and covers.
+// "profiles(username, display_name)" brings each list's owner along in the same request.
+// Returns an array or null.
+async function loadPublicListsByUsers(userIds, limit) {
+  if (!supabaseClient) {
+    lastListsError = "The Supabase library didn't load.";
+    return null;
+  }
+  if (userIds.length === 0) {
+    return [];
+  }
+  const lists = await supabaseClient.from("lists")
+    .select(LIST_COLUMNS + ", profiles(username, display_name)")
+    .in("user_id", userIds)
+    .eq("is_public", true)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (lists.error) {
+    listsFailed(lists.error, lists.status);
+    return null;
+  }
+  const result = lists.data.map(function (row) {
+    const list = rowToList(row);
+    const profile = row.profiles || {};
+    list.owner = { username: profile.username || "", displayName: profile.display_name || "" };
+    return list;
+  });
+  return await addCountsAndCovers(result) ? result : null;
 }
 
 // One list with its owner and albums: { list, owner: { username, display_name }, items }.

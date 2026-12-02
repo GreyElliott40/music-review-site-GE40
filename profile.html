@@ -35,6 +35,18 @@
       <div class="profile-heading">
         <h1 class="page-title profile-name" id="profile-name"></h1>
         <p class="profile-meta" id="profile-meta"></p>
+        <!-- "12 followers · 8 following": buttons that open those tabs. -->
+        <p class="follow-counts" id="follow-counts" hidden>
+          <button type="button" class="link-button" id="followers-count"></button>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="link-button" id="following-count"></button>
+        </p>
+      </div>
+      <!-- Someone else's profile only: Follow / Following (signed in), or a log-in link. -->
+      <div class="follow-area" id="follow-area" hidden>
+        <button type="button" class="button button-primary follow-button" id="follow-button" aria-pressed="false" hidden>Follow</button>
+        <a class="button button-primary" id="follow-login-link" href="login.html" hidden>Log in to follow</a>
+        <span class="review-message" id="follow-message" aria-live="polite"></span>
       </div>
     </section>
 
@@ -61,11 +73,13 @@
       <a class="button button-plain" href="login.html?mode=signup&amp;next=my-reviews.html">Create an account</a>
     </div>
 
-    <!-- Reviews | Lists. profile.js switches between them and keeps the choice in the
-         address (&tab=lists). -->
+    <!-- Reviews | Lists | Followers | Following. profile.js switches between them and
+         keeps the choice in the address (&tab=lists, &tab=followers, &tab=following). -->
     <div class="profile-tabs" id="profile-tabs" role="tablist" hidden>
       <button type="button" class="profile-tab" role="tab" id="tab-reviews" aria-controls="reviews-panel" aria-selected="true">Reviews</button>
       <button type="button" class="profile-tab" role="tab" id="tab-lists" aria-controls="lists-panel" aria-selected="false">Lists</button>
+      <button type="button" class="profile-tab" role="tab" id="tab-followers" aria-controls="followers-panel" aria-selected="false">Followers</button>
+      <button type="button" class="profile-tab" role="tab" id="tab-following" aria-controls="following-panel" aria-selected="false">Following</button>
     </div>
 
     <div id="reviews-panel" role="tabpanel" aria-labelledby="tab-reviews">
@@ -163,6 +177,16 @@
       <div class="list-cards" id="list-cards"></div>
     </div>
 
+    <!-- FOLLOWERS / FOLLOWING: people, each linking to their profile. -->
+    <div id="followers-panel" role="tabpanel" aria-labelledby="tab-followers" hidden>
+      <p class="status-message" id="followers-status" aria-live="polite"></p>
+      <ol class="people-list" id="followers-list"></ol>
+    </div>
+    <div id="following-panel" role="tabpanel" aria-labelledby="tab-following" hidden>
+      <p class="status-message" id="following-status" aria-live="polite"></p>
+      <ol class="people-list" id="following-list"></ol>
+    </div>
+
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>
@@ -182,6 +206,8 @@
   <script src="musicbrainz.js"></script>
   <script src="reviews.js"></script>
   <script src="lists.js"></script>
+  <!-- follows.js: Follow button, followers and following. -->
+  <script src="follows.js"></script>
   <script src="profile.js"></script>
 
 </body>

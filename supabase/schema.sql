@@ -8,6 +8,7 @@
 --   item 2: the sign-up trigger saves the username chosen on the sign-up form
 --   later list: album_ratings view (averages), track_ratings (song ratings),
 --               lists + list_items (album lists, ranked or not, public or private)
+--   following: follows (who follows whom; used by the Feed page and profiles)
 --
 -- Tables:
 --   profiles  one row per user, created automatically at sign-up
@@ -414,8 +415,63 @@ create policy "Users can remove items from their own lists"
   ));
 
 
+-- ============================================================
+-- Following
+-- ============================================================
+-- One row per "A follows B". Following is one-way (like Letterboxd): B doesn't
+-- have to follow back. Who follows whom is public, like on Letterboxd.
+-- The two foreign keys get names so the website can say which one to follow
+-- when it asks for a follow's profile (there are two links to profiles here).
+create table if not exists public.follows (
+  follower_id uuid not null,
+  followed_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, followed_id),  -- you can't follow someone twice
+  constraint follows_follower_fkey foreign key (follower_id)
+    references public.profiles (id) on delete cascade,
+  constraint follows_followed_fkey foreign key (followed_id)
+    references public.profiles (id) on delete cascade,
+  constraint no_self_follow check (follower_id <> followed_id)
+);
+
+-- "Who follows this person?" (the primary key already covers "who does A follow?")
+create index if not exists follows_followed_id_idx on public.follows (followed_id);
+
+alter table public.follows enable row level security;
+
+revoke all on public.follows from anon, authenticated;
+grant select on public.follows to anon, authenticated;
+grant insert, update, delete on public.follows to authenticated;
+
+-- Anyone reads; you can only add, change or remove follows where YOU are the follower.
+drop policy if exists "Follows are readable by everyone" on public.follows;
+create policy "Follows are readable by everyone"
+  on public.follows for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Users can follow others as themselves" on public.follows;
+create policy "Users can follow others as themselves"
+  on public.follows for insert
+  to authenticated
+  with check ((select auth.uid()) = follower_id);
+
+drop policy if exists "Users can update their own follows" on public.follows;
+create policy "Users can update their own follows"
+  on public.follows for update
+  to authenticated
+  using ((select auth.uid()) = follower_id)
+  with check ((select auth.uid()) = follower_id);
+
+drop policy if exists "Users can unfollow as themselves" on public.follows;
+create policy "Users can unfollow as themselves"
+  on public.follows for delete
+  to authenticated
+  using ((select auth.uid()) = follower_id);
+
+
 -- ---------- Check ----------
--- The SQL Editor shows the result of this last query: all five tables should
+-- The SQL Editor shows the result of this last query: all six tables should
 -- say rls_enabled = true, with 4 policies each.
 select
   c.relname as table_name,
@@ -424,5 +480,5 @@ select
     where p.schemaname = 'public' and p.tablename = c.relname) as policies
 from pg_class c
 where c.relnamespace = 'public'::regnamespace
-  and c.relname in ('profiles', 'reviews', 'track_ratings', 'lists', 'list_items')
+  and c.relname in ('profiles', 'reviews', 'track_ratings', 'lists', 'list_items', 'follows')
 order by c.relname;
