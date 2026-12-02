@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- feed.html — what the people you follow have been doing: their reviews,
+     ratings and likes, and the public lists they made, newest first.
+     feed.js fills it in. This page never contacts MusicBrainz. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feed — Flipside</title>
+  <meta name="description" content="Reviews, ratings, likes and lists from the people you follow on Flipside.">
+  <meta property="og:site_name" content="Flipside">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Feed — Flipside">
+  <meta property="og:description" content="Reviews, ratings, likes and lists from the people you follow on Flipside.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- HEADER and FOOTER: layout.js fills these in, so every page shares one copy. -->
+  <header class="site-header" id="site-header"></header>
+
+  <main class="container">
+
+    <h1 class="page-title">Feed</h1>
+    <p class="feed-intro">Reviews, ratings, likes and new lists from the people you follow.</p>
+
+    <!-- "Loading...", or an error. -->
+    <p class="status-message" id="status-message" aria-live="polite">Loading...</p>
+
+    <!-- Signed out: the feed is personal, so you need an account. -->
+    <div class="empty-state" id="feed-signed-out" hidden>
+      <p>Log in to see what the people you follow are listening to.</p>
+      <a class="button button-primary" href="login.html?next=feed.html">Log in</a>
+      <a class="button button-plain" href="login.html?mode=signup&amp;next=feed.html">Create an account</a>
+    </div>
+
+    <!-- Not following anyone yet, or nothing to show yet. feed.js writes the text. -->
+    <div class="empty-state" id="feed-empty" hidden>
+      <p id="feed-empty-text"></p>
+      <a class="button button-primary" href="index.html">Search for an album</a>
+    </div>
+
+    <!-- The activity, newest first. -->
+    <ol class="feed-list" id="feed-list"></ol>
+    <button type="button" class="button button-plain show-more-button" id="more-feed-button" hidden>Show more</button>
+
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="layout.js"></script>
+  <!-- Supabase: the client library from a CDN (pinned to one version), then our
+       shared client in supabase.js. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"
+          integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"
+          crossorigin="anonymous"></script>
+  <script src="supabase.js"></script>
+  <script src="auth.js"></script>
+  <!-- musicbrainz.js: only its helpers (covers, fixCapitalization); no requests. -->
+  <script src="musicbrainz.js"></script>
+  <script src="reviews.js"></script>
+  <script src="lists.js"></script>
+  <script src="follows.js"></script>
+  <script src="feed.js"></script>
+
+</body>
+</html>

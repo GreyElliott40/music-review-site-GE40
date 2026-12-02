@@ -935,33 +935,14 @@ const REVIEW_PREVIEW_LENGTH = 300; // characters before "Read more"
 // the older one's answer is thrown away when it arrives (it's out of date).
 let reviewsLoadNumber = 0;
 
-// "@grey_40" linking to their profile (or their display name, once people can set one).
-// Someone who hasn't chosen a username yet has no profile page: plain text instead.
-function createAuthorName(entry) {
-  if (!entry.username) {
-    const name = document.createElement("span");
-    name.className = "community-author";
-    name.textContent = entry.displayName || "A Flipside member";
-    return name;
-  }
-  const link = createProfileLink(entry.username); // auth.js: "@username", plain text
-  link.classList.add("community-author");
-  if (entry.displayName) {
-    link.textContent = entry.displayName;
-  }
-  return link;
-}
-
 // The line on top of every entry: round initial, name, stars (if rated), date.
 function createEntryHeader(entry) {
   const header = document.createElement("div");
   header.className = "community-entry-header";
 
-  const avatar = document.createElement("span");
-  avatar.className = "community-avatar";
-  avatar.setAttribute("aria-hidden", "true"); // the name right after it says the same thing
-  avatar.textContent = (entry.displayName || entry.username || "?").charAt(0).toUpperCase();
-  header.append(avatar, createAuthorName(entry));
+  const name = createUserName(entry); // auth.js: display name or "@username", linking to their profile
+  name.classList.add("community-author");
+  header.append(createUserInitial(entry), name); // auth.js
 
   if (entry.rating > 0) {
     header.append(createStarDisplay(entry.rating)); // reviews.js

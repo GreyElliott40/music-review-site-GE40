@@ -102,23 +102,6 @@ async function unfollowUser(userId) {
 function createPersonRow(person) {
   const row = document.createElement("li");
   row.className = "person-row";
-
-  const avatar = document.createElement("span");
-  avatar.className = "community-avatar"; // same small round initial as album-page reviews
-  avatar.setAttribute("aria-hidden", "true");
-  avatar.textContent = (person.displayName || person.username || "?").charAt(0).toUpperCase();
-  row.append(avatar);
-
-  if (person.username) {
-    const link = createProfileLink(person.username); // auth.js: "@username"
-    if (person.displayName) {
-      link.textContent = person.displayName;
-    }
-    row.append(link);
-  } else {
-    const name = document.createElement("span");
-    name.textContent = person.displayName || "A Flipside member";
-    row.append(name);
-  }
+  row.append(createUserInitial(person), createUserName(person)); // auth.js
   return row;
 }

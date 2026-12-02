@@ -128,6 +128,35 @@ function createProfileLink(username) {
   return link;
 }
 
+// A person's name in lists of people (album-page reviews, followers, the Feed):
+// person = { username, displayName }. Their display name, or "@username", linking
+// to their profile. Someone without a username has no profile page, so they get
+// plain text instead ("A Flipside member").
+function createUserName(person) {
+  if (!person.username) {
+    const name = document.createElement("span");
+    name.className = "user-name";
+    name.textContent = person.displayName || "A Flipside member";
+    return name;
+  }
+  const link = createProfileLink(person.username);
+  link.classList.add("user-name");
+  if (person.displayName) {
+    link.textContent = person.displayName;
+  }
+  return link;
+}
+
+// The small round initial shown before a name. aria-hidden: the name right
+// after it already says who it is, so screen readers skip the letter.
+function createUserInitial(person) {
+  const initial = document.createElement("span");
+  initial.className = "community-avatar";
+  initial.setAttribute("aria-hidden", "true");
+  initial.textContent = (person.displayName || person.username || "?").charAt(0).toUpperCase();
+  return initial;
+}
+
 
 // Draws the account area in the header (layout.js makes the empty <span id="auth-area">).
 // Usernames are typed by users, so they're inserted with textContent, never innerHTML.
