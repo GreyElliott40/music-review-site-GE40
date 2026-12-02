@@ -111,6 +111,26 @@
     <!-- album.js builds the tracklist inside this box. -->
     <div id="tracklist-area"></div>
 
+    <!-- OTHER PEOPLE'S REVIEWS (album.js section 7c). Everyone can see them, signed
+         in or not. Written reviews first, then people who only rated it. Your own
+         review isn't repeated here (it's in "Your review" above). Hearts aren't
+         shown: you see those on the person's profile. -->
+    <section class="community-reviews" id="community-reviews" hidden>
+      <!-- album.js adds the count: "Reviews (12)" -->
+      <h2 id="community-reviews-heading">Reviews</h2>
+      <!-- "Loading reviews...", "No one has reviewed this album yet.", or an error -->
+      <p class="community-reviews-status" id="community-reviews-status" aria-live="polite"></p>
+      <ol class="community-review-list" id="community-review-list"></ol>
+      <button type="button" class="button button-plain show-more-button" id="more-reviews-button" hidden>Show more reviews</button>
+
+      <!-- People who rated it without writing anything. -->
+      <div id="rated-by" hidden>
+        <h3 class="rated-by-heading" id="rated-by-heading">Also rated by</h3>
+        <ol class="rated-by-list" id="rated-by-list"></ol>
+        <button type="button" class="button button-plain show-more-button" id="more-ratings-button" hidden>Show more ratings</button>
+      </div>
+    </section>
+
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>

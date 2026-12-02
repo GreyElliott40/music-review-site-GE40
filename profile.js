@@ -40,7 +40,6 @@ const noMatches = document.getElementById("no-matches");
 const clearFiltersButton = document.getElementById("clear-filters");
 const reviewGrid = document.getElementById("review-grid");
 
-const PREVIEW_LENGTH = 150; // characters of review text shown before "Read more"
 const USERNAME_FORMAT = /^[a-z0-9_]{3,20}$/; // same rule as supabase/schema.sql
 
 // Whose profile? From the address: profile.html?u=grey_40 (usernames are lowercase).
@@ -214,51 +213,6 @@ function compareReviews(a, b) {
 
 /* ---------- 6. Building a review card ---------- */
 
-// Shortens long text at a word boundary: "...the best 16 minutes in…"
-function shortenText(text) {
-  let short = text.slice(0, PREVIEW_LENGTH);
-  const lastSpace = short.lastIndexOf(" ");
-  if (lastSpace > PREVIEW_LENGTH - 30) {
-    short = short.slice(0, lastSpace); // don't cut a word in half
-  }
-  return short.trimEnd() + "…";
-}
-
-// The review text, with "Read more" / "Show less" if it's long. null if there's no text.
-function createReviewText(text) {
-  if (!text) {
-    return null;
-  }
-  const paragraph = document.createElement("p");
-  paragraph.className = "review-card-text";
-
-  if (text.length <= PREVIEW_LENGTH) {
-    paragraph.textContent = text;
-    return paragraph;
-  }
-
-  const shortText = shortenText(text);
-  const textPart = document.createElement("span");
-  textPart.textContent = shortText;
-
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "read-more";
-  toggle.textContent = "Read more";
-  toggle.setAttribute("aria-expanded", "false"); // tells screen readers whether it's open
-
-  let expanded = false;
-  toggle.addEventListener("click", function () {
-    expanded = !expanded;
-    textPart.textContent = expanded ? text : shortText;
-    toggle.textContent = expanded ? "Show less" : "Read more";
-    toggle.setAttribute("aria-expanded", String(expanded));
-  });
-
-  paragraph.append(textPart, " ", toggle);
-  return paragraph;
-}
-
 // One card:
 //   <article class="review-card">
 //     <a class="review-card-cover"> cover </a>
@@ -325,7 +279,7 @@ function createReviewCard(review) {
     info.append(ratingRow);
   }
 
-  const text = createReviewText(review.text);
+  const text = createReviewText(review.text); // reviews.js
   if (text) {
     info.append(text);
   }

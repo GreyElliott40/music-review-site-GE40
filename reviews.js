@@ -126,6 +126,41 @@ async function loadReviewsForUser(userId, onlyAlbumId) {
   return reviews;
 }
 
+// Everyone's entries for ONE album (anyone may read them), newest change first,
+// each with its author, for the album page's review list:
+//   [{ userId, username, displayName, rating (0 = none), liked, text, savedAt }]
+// or null on failure. One request: "profiles(username, display_name)" tells the
+// database to follow each review's user_id to that person's row in profiles and
+// send it along (an "embedded" table). username is "" if someone hasn't chosen one.
+// At most 1,000 entries (Supabase's limit per request).
+async function loadAlbumReviews(albumId) {
+  if (!supabaseClient) {
+    lastReviewsError = "The Supabase library didn't load. Try reloading the page.";
+    return null;
+  }
+  const { data, error, status } = await supabaseClient.from("reviews")
+    .select("user_id, rating, liked, text, updated_at, profiles(username, display_name)")
+    .eq("album_id", albumId)
+    .order("updated_at", { ascending: false });
+  if (error) {
+    console.error("Couldn't load the album's reviews:", error);
+    lastReviewsError = describeDatabaseError(error, status);
+    return null;
+  }
+  return data.map(function (row) {
+    const profile = row.profiles || {}; // {} if the profile couldn't be read
+    return {
+      userId: row.user_id,
+      username: profile.username || "",
+      displayName: profile.display_name || "",
+      rating: row.rating === null ? 0 : Number(row.rating),
+      liked: row.liked,
+      text: row.text || "",
+      savedAt: row.updated_at,
+    };
+  });
+}
+
 // The signed-in user's own reviews. Pass an album id to load just that album's review.
 async function loadAllReviews(onlyAlbumId) {
   if (!requireSignedIn()) {
@@ -343,6 +378,53 @@ function createStarDisplay(rating) {
 function formatReviewDate(isoText) {
   const date = new Date(isoText); // turn the saved text back into a date
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+// Shortens long text at a word boundary: "...the best 16 minutes in…"
+function shortenText(text, previewLength) {
+  let short = text.slice(0, previewLength);
+  const lastSpace = short.lastIndexOf(" ");
+  if (lastSpace > previewLength - 30) {
+    short = short.slice(0, lastSpace); // don't cut a word in half
+  }
+  return short.trimEnd() + "…";
+}
+
+// The review text, with "Read more" / "Show less" if it's longer than
+// previewLength characters (150 unless you say otherwise). null if there's no text.
+// Used by review cards on profiles and on album pages.
+function createReviewText(text, previewLength = 150) {
+  if (!text) {
+    return null;
+  }
+  const paragraph = document.createElement("p");
+  paragraph.className = "review-card-text";
+
+  if (text.length <= previewLength) {
+    paragraph.textContent = text;
+    return paragraph;
+  }
+
+  const shortText = shortenText(text, previewLength);
+  const textPart = document.createElement("span");
+  textPart.textContent = shortText;
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "read-more";
+  toggle.textContent = "Read more";
+  toggle.setAttribute("aria-expanded", "false"); // tells screen readers whether it's open
+
+  let expanded = false;
+  toggle.addEventListener("click", function () {
+    expanded = !expanded;
+    textPart.textContent = expanded ? text : shortText;
+    toggle.textContent = expanded ? "Show less" : "Read more";
+    toggle.setAttribute("aria-expanded", String(expanded));
+  });
+
+  paragraph.append(textPart, " ", toggle);
+  return paragraph;
 }
 
 // Every possible rating: 0.5, 1, 1.5 ... 5.
