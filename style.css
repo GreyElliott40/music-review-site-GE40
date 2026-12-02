@@ -1734,12 +1734,194 @@ nav .account-menu-label a.profile-link:hover {
 }
 
 
+/* ---------- 12g. Following (profiles) and the Feed page (feed.html) ---------- */
+
+/* Profile header: the Follow button sits after the name and wraps below on narrow screens. */
+.profile-header {
+  flex-wrap: wrap;
+}
+
+.follow-area {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-left: auto;        /* pushes it to the right end of the header row */
+}
+
+.follow-button {
+  min-width: 7.5em;         /* "Follow" and "Following ✓" take the same space */
+}
+
+/* "12 followers · 8 following" */
+.follow-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+}
+
+/* A button that looks like a link (it switches tabs instead of going somewhere). */
+.link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* Profile tabs: four of them now, so let them wrap on small phones. */
+.profile-tabs {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* Followers / Following: one person per row. */
+.people-list {
+  list-style: none;
+  margin: 0 0 48px;
+  padding: 0;
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.person-row .user-name {
+  overflow-wrap: anywhere;
+}
+
+/* Feed page */
+.feed-intro {
+  margin: -8px 0 0;
+  color: var(--text-muted);
+}
+
+.feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feed-item {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* (G) @grey_40 reviewed · Nov 25, 2026 */
+.feed-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+
+.feed-line .user-name {
+  overflow-wrap: anywhere;
+}
+
+.feed-action {
+  color: var(--text-muted);
+}
+
+.feed-date {
+  margin-left: auto;        /* the date sits at the right end of the line */
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* Cover on the left, album details on the right. */
+.feed-content {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.feed-cover {
+  display: block;
+  flex-shrink: 0;
+  width: 90px;
+  color: var(--text-muted);  /* the "No cover" box shouldn't look like a blue link */
+  text-decoration: none;
+}
+
+.feed-details {
+  min-width: 0;              /* long words in a review wrap instead of widening the page */
+}
+
+.feed-album-title {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.feed-album-title:hover {
+  text-decoration: underline;
+}
+
+.feed-album-artist {
+  margin: 2px 0 6px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.feed-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.feed-details .review-card-text {
+  font-size: 0.95rem;
+}
+
+/* A list in the feed: the same card as on profiles, not wider than on a profile. */
+.feed-item .list-card {
+  max-width: 320px;
+}
+
+
 /* ---------- 13. Small screens ----------
    Very narrow phones: hide the "Search" link, since the Flipside logo goes to the
    same page. That leaves room for "My reviews" and the account menu. */
 @media (max-width: 420px) {
   nav a.nav-link[href="index.html"] {
     display: none;
+  }
+}
+
+/* The narrowest phones (320–360px): a little tighter again, so the logo, Feed,
+   My reviews and the account button still fit on one line. */
+@media (max-width: 360px) {
+  .site-header .logo {
+    font-size: 1.15rem;
+    gap: 6px;
+  }
+
+  /* "a.nav-link" (not just "a") so these win over the 480px rules further down. */
+  nav a.nav-link {
+    margin-left: 10px;
+    font-size: 0.9rem;
+  }
+
+  .site-header .auth-area {
+    margin-left: 10px;
   }
 }
 
@@ -1878,5 +2060,24 @@ nav .account-menu-label a.profile-link:hover {
   /* Phones: review text uses the full width instead of lining up with the name. */
   .community-review .review-card-text {
     margin-left: 0;
+  }
+
+  .feed-cover {
+    width: 64px;
+  }
+
+  /* The Follow button gets its own line under the name. */
+  .follow-area {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  /* All four profile tabs on one line. */
+  .profile-tabs {
+    gap: 14px;
+  }
+
+  .profile-tab {
+    font-size: 0.95rem;
   }
 }

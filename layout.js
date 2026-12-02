@@ -12,6 +12,7 @@
 // The account part ("Log in" or the @username menu) is filled in by auth.js.
 const NAV_LINKS = [
   { href: "index.html", label: "Search" },
+  { href: "feed.html", label: "Feed" },
   { href: "my-reviews.html", label: "My reviews" },
 ];
 

@@ -45,8 +45,11 @@ const USERNAME_FORMAT = /^[a-z0-9_]{3,20}$/; // same rule as supabase/schema.sql
 // Whose profile? From the address: profile.html?u=grey_40 (usernames are lowercase).
 const requestedUsername = (new URLSearchParams(window.location.search).get("u") || "").trim().toLowerCase();
 
-// Which tab: profile.html?u=grey_40&tab=lists shows the Lists tab.
-let currentTab = new URLSearchParams(window.location.search).get("tab") === "lists" ? "lists" : "reviews";
+// Which tab: profile.html?u=grey_40&tab=lists shows the Lists tab (also
+// "followers" and "following"). Anything else means Reviews.
+const TABS = ["reviews", "lists", "followers", "following"];
+const tabInAddress = new URLSearchParams(window.location.search).get("tab");
+let currentTab = TABS.includes(tabInAddress) ? tabInAddress : "reviews";
 const profileTabs = document.getElementById("profile-tabs");
 const reviewsPanel = document.getElementById("reviews-panel");
 const listsPanel = document.getElementById("lists-panel");
@@ -87,7 +90,7 @@ function readViewFromAddress() {
 function saveViewToAddress() {
   const params = new URLSearchParams();
   params.set("u", profileUser ? profileUser.username : requestedUsername);
-  if (currentTab === "lists") params.set("tab", "lists");
+  if (currentTab !== "reviews") params.set("tab", currentTab);
   if (view.sort !== "recent") params.set("sort", view.sort);
   if (view.likedOnly) params.set("liked", "1");
   if (view.minRating > 0) params.set("min", view.minRating);
@@ -397,60 +400,28 @@ function isMyProfile() {
 }
 
 
-/* ---------- 8c. Tabs: Reviews | Lists ---------- */
+/* ---------- 8c. Tabs: Reviews | Lists | Followers | Following ---------- */
+
+// Marks the current tab as selected and shows only its panel.
+// Each tab's button is "tab-<name>" and its panel "<name>-panel".
+function drawTabs() {
+  for (const tab of TABS) {
+    document.getElementById("tab-" + tab).setAttribute("aria-selected", String(tab === currentTab));
+    document.getElementById(tab + "-panel").hidden = tab !== currentTab;
+  }
+}
 
 function showTab(tab) {
   currentTab = tab;
-  document.getElementById("tab-reviews").setAttribute("aria-selected", String(tab === "reviews"));
-  document.getElementById("tab-lists").setAttribute("aria-selected", String(tab === "lists"));
-  reviewsPanel.hidden = tab !== "reviews";
-  listsPanel.hidden = tab !== "lists";
+  drawTabs();
   saveViewToAddress();
   if (tab === "lists") {
     loadListsPanel();
   }
 }
 
-document.getElementById("tab-reviews").addEventListener("click", function () { showTab("reviews"); });
-document.getElementById("tab-lists").addEventListener("click", function () { showTab("lists"); });
-
-// One list as a card: up to 4 little covers, title, "12 albums · Ranked · Private",
-// and the start of the description. Links to list.html?id=...
-function createListCard(list) {
-  const card = document.createElement("a");
-  card.className = "list-card";
-  card.href = getListHref(list.id); // lists.js
-
-  const strip = document.createElement("div");
-  strip.className = "list-card-covers";
-  if (list.covers.length === 0) {
-    strip.append(createNoCoverBox()); // musicbrainz.js
-  }
-  for (const url of list.covers) {
-    const cover = createCoverFromUrl(url, ""); // decoration: the title says what it is
-    if (cover.tagName === "IMG") cover.loading = "lazy";
-    strip.append(cover);
-  }
-
-  const title = document.createElement("h3");
-  title.className = "list-card-title";
-  title.textContent = list.title;
-
-  const meta = document.createElement("p");
-  meta.className = "list-card-meta";
-  const parts = [list.itemCount + (list.itemCount === 1 ? " album" : " albums")];
-  if (list.isRanked) parts.push("Ranked");
-  if (!list.isPublic) parts.push("Private");
-  meta.textContent = parts.join(" · ");
-
-  card.append(strip, title, meta);
-  if (list.description) {
-    const description = document.createElement("p");
-    description.className = "list-card-description";
-    description.textContent = list.description.length > 120 ? list.description.slice(0, 120).trimEnd() + "…" : list.description;
-    card.append(description);
-  }
-  return card;
+for (const tab of TABS) {
+  document.getElementById("tab-" + tab).addEventListener("click", function () { showTab(tab); });
 }
 
 async function loadListsPanel() {
@@ -470,7 +441,7 @@ async function loadListsPanel() {
     ? "You haven't made any lists yet. Make one above, or from any album page."
     : `@${profileUser.username} hasn't made any public lists yet.`);
   for (const list of lists) {
-    cards.append(createListCard(list));
+    cards.append(createListCard(list)); // lists.js
   }
 }
 
@@ -528,11 +499,132 @@ importButton.addEventListener("click", async function () {
 });
 
 
+/* ---------- 9b. Following: Follow button, counts, Followers / Following tabs ---------- */
+
+const followArea = document.getElementById("follow-area");
+const followButton = document.getElementById("follow-button");
+const followLoginLink = document.getElementById("follow-login-link");
+const followMessage = document.getElementById("follow-message");
+const followCounts = document.getElementById("follow-counts");
+
+let followers = [];       // people who follow this profile: [{ id, username, displayName }]
+let following = [];       // people this profile follows
+let followBusy = false;   // true while a follow/unfollow is being saved
+
+// Do I (the signed-in user) follow the person whose profile this is?
+function iFollowThem() {
+  return Boolean(currentUser) && followers.some(function (person) { return person.id === currentUser.id; });
+}
+
+// "1 follower · 8 following", and the Follow button's look.
+function drawFollowState() {
+  document.getElementById("followers-count").textContent =
+    followers.length + (followers.length === 1 ? " follower" : " followers");
+  document.getElementById("following-count").textContent = following.length + " following";
+  followCounts.hidden = false;
+
+  // Your own profile: no button. Signed out: "Log in to follow".
+  followArea.hidden = isMyProfile();
+  followLoginLink.hidden = Boolean(currentUser);
+  followLoginLink.href = "login.html?" + new URLSearchParams({ next: getProfileHref(profileUser.username) }); // auth.js
+  followButton.hidden = !currentUser;
+  const on = iFollowThem();
+  followButton.textContent = on ? "Following ✓" : "Follow";
+  followButton.setAttribute("aria-pressed", String(on)); // screen readers: a toggle that's on/off
+  followButton.classList.toggle("button-primary", !on);
+  followButton.classList.toggle("button-plain", on);
+  followButton.title = on ? "Click to unfollow" : "";
+}
+
+// Fills one of the two people tabs.
+function drawPeople(listElement, statusElement, people, emptyText) {
+  listElement.replaceChildren();
+  for (const person of people) {
+    listElement.append(createPersonRow(person)); // follows.js
+  }
+  statusElement.textContent = people.length === 0 ? emptyText : "";
+  statusElement.classList.remove("error");
+}
+
+function drawPeopleTabs() {
+  const name = "@" + profileUser.username;
+  drawPeople(document.getElementById("followers-list"), document.getElementById("followers-status"), followers,
+    isMyProfile() ? "No one follows you yet." : `No one follows ${name} yet.`);
+  drawPeople(document.getElementById("following-list"), document.getElementById("following-status"), following,
+    isMyProfile() ? "You're not following anyone yet. Find people through the reviews on album pages." : `${name} isn't following anyone yet.`);
+}
+
+// Loads both lists (2 requests), then draws the counts, the button and the tabs.
+async function loadFollowData() {
+  const shownProfile = profileUser;
+  const [loadedFollowers, loadedFollowing] = await Promise.all([ // both requests at once
+    loadFollowers(shownProfile.id), // follows.js
+    loadFollowing(shownProfile.id),
+  ]);
+  if (shownProfile !== profileUser) {
+    return; // the page moved on while we were waiting
+  }
+  if (loadedFollowers === null || loadedFollowing === null) {
+    followCounts.hidden = true;
+    followArea.hidden = true;
+    for (const id of ["followers-status", "following-status"]) {
+      const status = document.getElementById(id);
+      status.textContent = "This couldn't be loaded. " + lastFollowsError;
+      status.classList.add("error");
+    }
+    return;
+  }
+  followers = loadedFollowers;
+  following = loadedFollowing;
+  drawFollowState();
+  drawPeopleTabs();
+}
+
+followButton.addEventListener("click", async function () {
+  if (followBusy || !profileUser) {
+    return;
+  }
+  followBusy = true;
+  followButton.disabled = true;
+  const wasFollowing = iFollowThem();
+  followMessage.textContent = "Saving...";
+  followMessage.className = "review-message";
+  const ok = wasFollowing ? await unfollowUser(profileUser.id) : await followUser(profileUser.id); // follows.js
+  if (ok) {
+    // Update the follower list here instead of asking the database again.
+    if (wasFollowing) {
+      followers = followers.filter(function (person) { return person.id !== currentUser.id; });
+    } else {
+      followers.unshift({ // unshift = add to the front (newest first)
+        id: currentUser.id,
+        username: currentProfile ? currentProfile.username || "" : "",
+        displayName: currentProfile ? currentProfile.display_name || "" : "",
+      });
+    }
+    followMessage.textContent = "";
+    drawFollowState();
+    drawPeopleTabs();
+  } else {
+    followMessage.textContent = "Not saved. " + lastFollowsError;
+    followMessage.className = "review-message error";
+  }
+  followBusy = false;
+  followButton.disabled = false;
+});
+
+document.getElementById("followers-count").addEventListener("click", function () { showTab("followers"); });
+document.getElementById("following-count").addEventListener("click", function () { showTab("following"); });
+
+
 /* ---------- 10. Load the page ---------- */
 function hideEverything() {
   profileHeader.hidden = true;
   profileTabs.hidden = true;
   listsPanel.hidden = true;
+  document.getElementById("followers-panel").hidden = true;
+  document.getElementById("following-panel").hidden = true;
+  followCounts.hidden = true;
+  followArea.hidden = true;
   ownerNote.hidden = true;
   notFound.hidden = true;
   signedOutPanel.hidden = true;
@@ -596,13 +688,11 @@ async function loadPage() {
   }
   showProfileHeader();
   profileTabs.hidden = false;
-  reviewsPanel.hidden = currentTab !== "reviews";
-  listsPanel.hidden = currentTab !== "lists";
-  document.getElementById("tab-reviews").setAttribute("aria-selected", String(currentTab === "reviews"));
-  document.getElementById("tab-lists").setAttribute("aria-selected", String(currentTab === "lists"));
+  drawTabs();
   if (currentTab === "lists") {
     loadListsPanel();
   }
+  loadFollowData(); // section 9b: counts, Follow button, Followers / Following (not awaited: runs alongside)
 
   if (allReviews.length === 0) {
     setStatus("Loading reviews...");

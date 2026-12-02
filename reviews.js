@@ -126,6 +126,37 @@ async function loadReviewsForUser(userId, onlyAlbumId) {
   return reviews;
 }
 
+// The newest entries (reviews, ratings, hearts) by any of these users, newest
+// change first, for the Feed page: the usual review fields plus userId and
+// author { username, displayName } (embedded, like loadAlbumReviews below).
+// Returns an array or null.
+async function loadRecentReviewsByUsers(userIds, limit) {
+  if (!supabaseClient) {
+    lastReviewsError = "The Supabase library didn't load. Try reloading the page.";
+    return null;
+  }
+  if (userIds.length === 0) {
+    return [];
+  }
+  const { data, error, status } = await supabaseClient.from("reviews")
+    .select(REVIEW_COLUMNS + ", user_id, profiles(username, display_name)")
+    .in("user_id", userIds)
+    .order("updated_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error("Couldn't load recent reviews:", error);
+    lastReviewsError = describeDatabaseError(error, status);
+    return null;
+  }
+  return data.map(function (row) {
+    const review = rowToReview(row);
+    const profile = row.profiles || {};
+    review.userId = row.user_id;
+    review.author = { username: profile.username || "", displayName: profile.display_name || "" };
+    return review;
+  });
+}
+
 // Everyone's entries for ONE album (anyone may read them), newest change first,
 // each with its author, for the album page's review list:
 //   [{ userId, username, displayName, rating (0 = none), liked, text, savedAt }]
