@@ -1753,6 +1753,25 @@ nav .account-menu-label a.profile-link:hover {
   min-width: 7.5em;         /* "Follow" and "Following ✓" take the same space */
 }
 
+/* Edit profile (your own profile): the display name form, under the header. */
+.edit-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 460px;
+  padding: 16px;
+  margin: 0 0 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.edit-profile-form .form-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 /* "12 followers · 8 following" */
 .follow-counts {
   display: flex;

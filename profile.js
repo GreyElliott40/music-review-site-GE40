@@ -616,6 +616,112 @@ document.getElementById("followers-count").addEventListener("click", function ()
 document.getElementById("following-count").addEventListener("click", function () { showTab("following"); });
 
 
+/* ---------- 9c. Edit profile: your display name (your own profile only) ---------- */
+
+const editProfileArea = document.getElementById("edit-profile-area");
+const editProfileButton = document.getElementById("edit-profile-button");
+const editProfileForm = document.getElementById("edit-profile-form");
+const displayNameInput = document.getElementById("display-name-input");
+const editProfileMessage = document.getElementById("edit-profile-message");
+const DISPLAY_NAME_MAX = 50; // same limit as supabase/schema.sql
+
+function showEditMessage(text, kind) {
+  editProfileMessage.textContent = text;
+  editProfileMessage.className = "form-message " + (kind || "");
+}
+
+// The button only appears on your own profile.
+function drawEditProfile() {
+  editProfileArea.hidden = !isMyProfile();
+  if (!isMyProfile()) {
+    closeEditProfile();
+  }
+}
+
+function openEditProfile() {
+  displayNameInput.value = profileUser.display_name || "";
+  document.getElementById("display-name-hint").textContent =
+    `Shown instead of @${profileUser.username} on your profile, your reviews and the feed. ` +
+    `Leave it empty to show @${profileUser.username}. Your @username stays the same.`;
+  showEditMessage("");
+  showEditNote("");
+  editProfileForm.hidden = false;
+  editProfileButton.setAttribute("aria-expanded", "true");
+  displayNameInput.focus();
+}
+
+function closeEditProfile() {
+  editProfileForm.hidden = true;
+  editProfileButton.setAttribute("aria-expanded", "false");
+}
+
+// Tidies what was typed: runs of spaces become one, spaces at the ends go.
+// Returns { name } (null = no display name) or { error } with what to fix.
+// The database checks the same rules (display_name_format in schema.sql).
+function cleanDisplayName(text) {
+  const name = text.replace(/\s+/g, " ").trim();
+  if (name === "") {
+    return { name: null };
+  }
+  if (name.startsWith("@")) {
+    return { error: "A display name can't start with @ (that's how usernames look, so it could be mistaken for someone else)." };
+  }
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) { // invisible "control" characters
+    return { error: "That name contains hidden characters. Try typing it again." };
+  }
+  if (name.length > DISPLAY_NAME_MAX) {
+    return { error: `Keep it to ${DISPLAY_NAME_MAX} characters or fewer.` };
+  }
+  return { name: name };
+}
+
+editProfileButton.addEventListener("click", function () {
+  if (editProfileForm.hidden) {
+    openEditProfile();
+  } else {
+    closeEditProfile();
+  }
+});
+
+document.getElementById("cancel-edit-profile").addEventListener("click", function () {
+  closeEditProfile();
+  editProfileButton.focus();
+});
+
+editProfileForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const cleaned = cleanDisplayName(displayNameInput.value);
+  if (cleaned.error) {
+    showEditMessage(cleaned.error, "error");
+    return;
+  }
+  showEditMessage("Saving...");
+  // .select().single() asks for the saved row back: if Row Level Security
+  // refused (not your profile), no row comes back and that counts as an error.
+  const { data, error, status } = await supabaseClient.from("profiles")
+    .update({ display_name: cleaned.name })
+    .eq("id", currentUser.id)
+    .select("display_name")
+    .single();
+  if (error) {
+    showEditMessage("Not saved. " + describeDatabaseError(error, status), "error"); // reviews.js
+    return;
+  }
+  profileUser.display_name = data.display_name;
+  showProfileHeader();  // the big name at the top changes right away
+  refreshProfile();     // auth.js: keeps currentProfile up to date for other code
+  closeEditProfile();
+  setStatus("");
+  editProfileButton.focus();
+  showEditNote("Saved ✓");
+});
+
+// A short "Saved ✓" next to the Edit profile button (cleared when the form opens again).
+function showEditNote(text) {
+  document.getElementById("edit-profile-note").textContent = text;
+}
+
+
 /* ---------- 10. Load the page ---------- */
 function hideEverything() {
   profileHeader.hidden = true;
@@ -625,6 +731,8 @@ function hideEverything() {
   document.getElementById("following-panel").hidden = true;
   followCounts.hidden = true;
   followArea.hidden = true;
+  editProfileArea.hidden = true;
+  editProfileForm.hidden = true;
   ownerNote.hidden = true;
   notFound.hidden = true;
   signedOutPanel.hidden = true;
@@ -693,6 +801,7 @@ async function loadPage() {
     loadListsPanel();
   }
   loadFollowData(); // section 9b: counts, Follow button, Followers / Following (not awaited: runs alongside)
+  drawEditProfile(); // section 9c: "Edit profile" on your own profile
 
   if (allReviews.length === 0) {
     setStatus("Loading reviews...");
