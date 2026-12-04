@@ -9,6 +9,7 @@
 --   later list: album_ratings view (averages), track_ratings (song ratings),
 --               lists + list_items (album lists, ranked or not, public or private)
 --   following: follows (who follows whom; used by the Feed page and profiles)
+--   display names: display_name_format (no leading "@", no hidden characters)
 --
 -- Tables:
 --   profiles  one row per user, created automatically at sign-up
@@ -413,6 +414,22 @@ create policy "Users can remove items from their own lists"
   using (exists (
     select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())
   ));
+
+
+-- ============================================================
+-- Display names
+-- ============================================================
+-- Profiles can show a display name instead of @username (in reviews, the feed,
+-- follower lists). So nobody can pose as someone else, a display name may not
+-- start with "@" (that's how usernames look), and it may not contain hidden
+-- control characters or start/end with spaces. NULL (no display name) is fine.
+-- Dropped and added again so this file stays safe to re-run.
+alter table public.profiles drop constraint if exists display_name_format;
+alter table public.profiles add constraint display_name_format check (
+  display_name = btrim(display_name)
+  and display_name !~ '^@'
+  and display_name !~ '[[:cntrl:]]'
+);
 
 
 -- ============================================================

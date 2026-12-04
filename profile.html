@@ -48,7 +48,27 @@
         <a class="button button-primary" id="follow-login-link" href="login.html" hidden>Log in to follow</a>
         <span class="review-message" id="follow-message" aria-live="polite"></span>
       </div>
+      <!-- Your own profile only: opens the form below. -->
+      <div class="follow-area" id="edit-profile-area" hidden>
+        <button type="button" class="button button-plain" id="edit-profile-button" aria-expanded="false" aria-controls="edit-profile-form">Edit profile</button>
+        <span class="review-message success" id="edit-profile-note" aria-live="polite"></span>
+      </div>
     </section>
+
+    <!-- EDIT PROFILE (your own profile). The display name is shown instead of
+         @username; the @username itself never changes. -->
+    <form class="edit-profile-form" id="edit-profile-form" hidden>
+      <label class="form-field">
+        <span>Display name</span>
+        <input type="text" id="display-name-input" maxlength="50" autocomplete="name" placeholder="e.g. Grey">
+      </label>
+      <p class="form-hint" id="display-name-hint"></p>
+      <div class="review-actions">
+        <button type="submit" class="button button-primary">Save</button>
+        <button type="button" class="button button-plain" id="cancel-edit-profile">Cancel</button>
+      </div>
+      <p class="form-message" id="edit-profile-message" aria-live="polite"></p>
+    </form>
 
     <!-- Only on your own profile. -->
     <p class="owner-note" id="owner-note" hidden>This is your profile: everyone sees it like this. To change a review, open the album.</p>

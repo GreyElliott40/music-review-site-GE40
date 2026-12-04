@@ -55,7 +55,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
 ### Next: smaller things (Grey's plan after Milestone 3)
 - [x] Search results ranked by match + popularity (ListenBrainz listener counts), automatically
 - [x] Other people's reviews on album pages (each linking to its author's profile)
-- [ ] Editing your display name (the database field exists; no screen yet)
+- [x] Editing your display name (Edit profile on your own profile)
 - [ ] Better link previews: an `og:image` (PNG), and album links that preview the album's name
 - [ ] Custom SMTP for Supabase emails (removes the few-emails-per-hour limit)
 - [ ] Paging past 1,000 rows (Supabase sends at most 1,000 per request)
@@ -65,8 +65,14 @@ Grey, a beginner who is learning to code through this project. That changes how 
 ### Milestone 4: Following (from the "Later" list)
 - [x] Following other users (Follow button, followers / following on profiles) and an activity feed (Feed page)
 
-### Later (don't build yet)
-- A design pass to finish the styling (recommended once the feature list stops growing)
+### Design pass (started 2026-12-04)
+- [ ] Grey picks one of the four directions below (mockup images were sent to him on 2026-12-04), then it's applied page by page
+- Directions, all shown on the same album page (desktop) + search page (phone):
+  - A "Midnight": today's dark theme refined (Inter, blue accent #4cc2ff, rounded cards, small-caps section titles). Smallest change.
+  - B "Record Store": warm dark brown (#1a1511), cream text, orange accent (#ff8a3d), Fraunces serif headings + DM Sans body, a vinyl record peeking out behind the album cover, dotted "LP sleeve" tracklist, reviews as cards with an orange left edge, pill buttons.
+  - C "Liner Notes": LIGHT editorial (paper #f5f1ea, near-black text, red accent #c8102e), Instrument Serif huge titles + Inter, sharp corners, thin black rules, uppercase small labels, tracklist and reviews side by side on desktop.
+  - D "Afterglow": near-black (#0b0b10) with the album cover blurred into a glow behind the album header (different on every album), Space Grotesk headings + Inter, coral accent (#ff7a59), glass cards (20px corners), tracklist and reviews side by side on desktop.
+- Applying B, C or D needs the fonts as `.woff2` files in the repo (from the open-source @fontsource packages), loaded with `@font-face` and relative paths; no Google Fonts link (no third party, no build tools).
 
 ## Status
 - Live site: https://greyelliott40.github.io/music-review-site-GE40/ (GitHub Pages, `main` branch, root folder). Confirmed live on 2026-11-16. If it ever 404s, check Settings → Pages → Source: "Deploy from a branch" → `main` / `(root)`.
@@ -118,7 +124,8 @@ Grey, a beginner who is learning to code through this project. That changes how 
   - Feed: `feed.html` + `feed.js`, "Feed" in the header between Search and My reviews. Signed out: log-in panel. Loads who you follow, then (at the same time) their newest 100 entries (`loadRecentReviewsByUsers(ids, limit)`, reviews.js) and newest 30 PUBLIC lists (`loadPublicListsByUsers(ids, limit)`, lists.js; private lists never show), each with its author embedded; mixes them newest first; 20 per "Show more". Review items: "@name reviewed / rated / liked" (text → reviewed, else rating → rated, else liked), date, cover, title link, artist · year, stars, heart if liked, text with Read more after 300 characters. List items: "@name made a list" + the same list card as on profiles. A review edited later moves back to the top showing its latest state (there's no history of changes). Empty states: not following anyone / nothing yet; error message. Makes no MusicBrainz requests. The followed users' ids go in the request address, fine for a few hundred follows (paging is a roadmap item).
   - Shared helpers: `createUserName(person)` / `createUserInitial(person)` in auth.js (name link or "A Flipside member", round initial; used on album-page reviews, followers lists and the feed); `createListCard(list)` and `addCountsAndCovers(lists)` moved into lists.js (profiles' Lists tab and the feed).
   - Header at 320–360px: logo, link text and spacing a little smaller (`@media (max-width: 360px)` in style.css) so Feed + My reviews + the account button fit; ≤420px still hides "Search". Profile tabs are tighter on phones so all four fit on one line.
-- Next step: the remaining "smaller things", then the design pass (Later). Ask Grey before starting.
+- Display names (2026-12-04): on your OWN profile an "Edit profile" button (where Follow is on others' profiles) opens a small form (`#edit-profile-form`, profile.js section 9c): one "Display name" field, max 50 characters, with a hint that it's shown instead of @username and the @username never changes. Save tidies the text (runs of spaces → one, ends trimmed), empty = no display name (NULL, profile shows @username again), refuses a leading "@" (could pose as another user) and hidden control characters, then updates `profiles.display_name` for your own row only (`.update().eq("id", me).select().single()`), redraws the header right away, calls `refreshProfile()`, closes the form and shows "Saved ✓". Failure: "Not saved. <reason>" with the form left open. The display name already shows everywhere names appear (profile header, album-page reviews, feed, followers) via `createUserName()`. SQL: new `display_name_format` check on profiles (no leading/trailing spaces, no leading "@", no control characters), dropped and re-added so schema.sql stays safe to re-run; tested on local Postgres (14 checks).
+- Next step: Grey picks a design direction (see "Design pass" in the roadmap); then the remaining "smaller things". Ask Grey before starting.
 
 ## Decisions log
 - Plain HTML/CSS/JS first so Grey learns the fundamentals before using a framework.
@@ -146,3 +153,5 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - Album pages list other people's entries below the tracklist: written reviews first, then rating-only entries ("Also rated by"); hearts aren't shown in the list (you see someone's likes on their profile), so heart-only entries are left out; your own entry isn't repeated. (Grey's choices.)
 - Following is one-way and public (like Letterboxd). The feed is its own page ("Feed" in the header; search stays the home page) and shows reviews, ratings, likes and new public lists from people you follow, not song ratings (they'd flood it). It shows each album entry's latest state rather than a history of every change, so no extra "activity" table is needed. Following + feed came before the design pass so the styling pass covers the new pages too. (Grey's choices.)
 - Database changes stay manual: Grey reviews `supabase/schema.sql` and runs it in the SQL Editor; Supabase's GitHub integration (auto-applied migrations) is disconnected. (Grey's choice, after it logged an error on every merge.)
+- Display names can't start with "@" (or contain hidden characters), checked in both the page and the database, because album-page reviews, the feed and follower lists show the display name in place of @username, so "@someone" could pose as someone else. Editing lives on your own profile ("Edit profile"), not a separate settings page. Usernames can't be changed (it would break links to profiles).
+- The design pass started with four mockup directions (A Midnight, B Record Store, C Liner Notes, D Afterglow; described under "Design pass" in the roadmap) for Grey to pick from, rather than restyling straight away.
