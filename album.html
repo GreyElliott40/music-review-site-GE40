@@ -24,6 +24,11 @@
   <!-- HEADER and FOOTER: layout.js fills these in, so every page shares one copy. -->
   <header class="site-header" id="site-header"></header>
 
+  <!-- The album's colors, as a soft glow behind the top of the page. album.js
+       sets the image (the album cover) and shows it once it has loaded.
+       aria-hidden: it's decoration, screen readers skip it. -->
+  <div class="album-glow" id="album-glow" aria-hidden="true" hidden><img id="album-glow-image" alt=""></div>
+
   <main class="container">
 
     <!-- album.js changes this link to go back to your search (index.html?q=...). -->

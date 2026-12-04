@@ -96,6 +96,10 @@ function createAlbumHeader(album, trackCount, totalLength) {
   header.className = "album-page-header";
 
   const cover = createCoverImage(album, 500); // bigger 500px cover, from musicbrainz.js
+  // The cover goes in a "sleeve" box; style.css draws a record sliding out of it.
+  const sleeve = document.createElement("div");
+  sleeve.className = "album-sleeve";
+  sleeve.append(cover);
 
   const info = document.createElement("div");
   info.className = "album-page-info";
@@ -165,8 +169,21 @@ function createAlbumHeader(album, trackCount, totalLength) {
   actions.append(addButton, picker);
 
   info.append(title, artist, meta, community, actions);
-  header.append(cover, info);
+  header.append(sleeve, info);
   return header;
+}
+
+// The album's own colors glowing behind the top of the page (style.css blurs
+// the image until only its colors are left). It uses the same address as the
+// cover, so the browser reuses the image it already downloaded. It only appears
+// once the image has loaded: albums without a cover simply have no glow.
+function showAlbumGlow(album) {
+  const glow = document.getElementById("album-glow");
+  const image = document.getElementById("album-glow-image");
+  // { once: true }: run the listener the first time only, then forget it.
+  image.addEventListener("load", function () { glow.hidden = false; }, { once: true });
+  image.addEventListener("error", function () { glow.hidden = true; }, { once: true });
+  image.src = getCoverUrl(album.id, 500); // musicbrainz.js
 }
 
 // One entry per track, used by the song ratings (section 7).
@@ -1089,6 +1106,7 @@ async function loadAlbum() {
 
     showMessage(""); // clear "Loading..."
     albumHeaderArea.append(createAlbumHeader(album, trackCount, totalLength));
+    showAlbumGlow(album);
     setUpReviewBox(album); // section 6: show the review box, filled in if you reviewed this before
     tracklistArea.append(createTracklist(media));
     showCommunityRatings(); // section 7: everyone's average + histogram
