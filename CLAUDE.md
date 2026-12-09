@@ -56,7 +56,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - [x] Search results ranked by match + popularity (ListenBrainz listener counts), automatically
 - [x] Other people's reviews on album pages (each linking to its author's profile)
 - [x] Editing your display name (Edit profile on your own profile)
-- [ ] Better link previews: `og:image` done (2026-12-09); album links that preview the album's name need a server piece (GitHub Pages can't; Supabase Edge Functions on the free domain serve HTML as plain text), waiting for Grey's choice
+- [x] Better link previews: `og-image.png` on every page (2026-12-09, live). Album links showing the album's name: left for later (Grey's choice), see the Decisions log
 - [x] Custom SMTP for Supabase emails (removes the 2-emails-per-hour limit): a Flipside Gmail account + the branded templates in `supabase/email-templates/`; set up and tested by Grey on 2026-12-09
 - [ ] Paging past 1,000 rows (Supabase sends at most 1,000 per request)
 - [ ] Accurate title capitalization from a second source (e.g. Apple Music)
@@ -133,7 +133,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
   - `favicon.svg` (also the header logo) recolored: orange rim and label on dark brown.
   - The header at 320px still fits (logo 94px; nav ends at the 16px margin with 13px to spare).
 - First real account: @greyelliott40, signed up on the live site on 2026-12-09 (the sign-up trigger saved the username). As of that day the real database had no reviews, lists, follows or song ratings yet: those features have only been tested with the stand-in database and made-up users.
-- Next step: the remaining "smaller things" (link previews, paging past 1,000 rows, title capitals, README). Ask Grey before starting.
+- Next step: the remaining "smaller things" (paging past 1,000 rows, title capitals, README). Ask Grey before starting.
 
 ## Decisions log
 - Plain HTML/CSS/JS first so Grey learns the fundamentals before using a framework.
@@ -165,3 +165,4 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - The design pass started with four mockup directions (A Midnight, B Record Store, C Liner Notes, D Afterglow; described under "Design pass" in the roadmap) for Grey to pick from, rather than restyling straight away.
 - The site's look is design B "Record Store" plus design D's album-color glow on album pages, chosen by Grey from four mockups, and rolled out to every page in one pull request (Grey's choice over page-by-page). Fonts are self-hosted rather than loaded from Google Fonts, so visitors' browsers don't contact a third party and the site keeps working without it.
 - Emails go out through a dedicated Flipside Gmail account (custom SMTP with an App Password) rather than a paid domain + email service, because Flipside has no domain yet (most services, like Resend or Brevo, need one). Revisit if Flipside gets its own domain. The email templates never include user-typed text. (Grey's choice.)
+- Link previews use one site-wide picture (`og-image.png`). Album links don't preview the album's name: preview servers don't run JavaScript and GitHub Pages serves the same `album.html` for every album, so it needs a server piece. Options weighed (2026-12-09): a free Cloudflare Worker "share link" (a third service, an unfamiliar workers.dev address), moving hosting to Vercel/Netlify (address change), or Supabase Edge Functions (no: they serve HTML as plain text on the free domain). Grey chose to leave it for now; revisit if hosting moves to Vercel or Flipside gets a domain.
