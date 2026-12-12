@@ -21,7 +21,7 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 ## How it's built
 
 - **Plain HTML, CSS and JavaScript**, with no frameworks and no build tools, so every part of it stays understandable. Each page has its own script, and shared code lives in a few small files.
-- **Album data** comes from free, open sources: the [MusicBrainz](https://musicbrainz.org) API (no key or developer approval needed), the [Cover Art Archive](https://coverartarchive.org) for covers, and [ListenBrainz](https://listenbrainz.org) for how many people listen to each album.
+- **Album data** comes from free, open sources: the [MusicBrainz](https://musicbrainz.org) API (no key or developer approval needed), the [Cover Art Archive](https://coverartarchive.org) for covers, [ListenBrainz](https://listenbrainz.org) for how many people listen to each album, and Apple's free [iTunes Search API](https://performance-partners.apple.com/search-api) for how album and song titles are officially capitalized.
 - **Accounts and saved data** live in [Supabase](https://supabase.com): sign-ups and log-ins, plus a Postgres database for reviews, song ratings, lists and follows. The database's Row Level Security rules decide who can read and change what, so the only key in the code is the public one. The database setup is in `supabase/schema.sql`.
 - **The look** is a warm "record store" design, with two open-source fonts stored in the repo: Fraunces for headings and DM Sans for text (both under the SIL Open Font License, see `fonts/`).
 - **Hosting** is GitHub Pages.
@@ -37,7 +37,7 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 | List | `list.html`, `list-page.js` |
 | Log in, sign up, reset password | `login.html`, `login.js`, `reset-password.html`, `reset-password.js` |
 
-Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js` and `listenbrainz.js` (album data), and `reviews.js`, `lists.js` and `follows.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`.
+Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js`, `listenbrainz.js` and `itunes.js` (album data), and `reviews.js`, `lists.js` and `follows.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`.
 
 ## About this repo
 

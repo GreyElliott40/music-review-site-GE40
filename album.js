@@ -1081,8 +1081,9 @@ async function loadAlbum() {
       inc: "artist-credits releases",
     });
 
-    // The browser tab shows the album name, e.g. "Abbey Road by The Beatles — Flipside".
-    document.title = `${fixCapitalization(album.title)} by ${getArtistName(album)} — Flipside`;
+    // Ask Apple how it capitalizes this album (itunes.js). This starts now and
+    // runs while MusicBrainz sends the tracklist below, so it rarely adds waiting.
+    const appleTitlesRequest = fetchAppleTitles(album.id, getArtistName(album), album.title);
 
     let media = [];
     const release = pickOriginalRelease(album.releases || []);
@@ -1093,6 +1094,25 @@ async function loadAlbum() {
       });
       media = releaseData.media || [];
     }
+
+    // Use Apple's capitals where Apple has the same title (only capitals can
+    // change, never spelling). Wait at most 1.5 seconds more for Apple:
+    // Promise.race takes whichever finishes first, Apple or the timer.
+    const appleTitles = await Promise.race([
+      appleTitlesRequest,
+      new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1500); }),
+    ]);
+    if (appleTitles) {
+      album.title = appleCapitalsFor(album.title, [appleTitles.albumTitle]) || album.title;
+      for (const disc of media) {
+        for (const track of disc.tracks || []) {
+          track.title = appleCapitalsFor(track.title, appleTitles.songTitles) || track.title;
+        }
+      }
+    }
+
+    // The browser tab shows the album name, e.g. "Abbey Road by The Beatles — Flipside".
+    document.title = `${fixCapitalization(album.title)} by ${getArtistName(album)} — Flipside`;
 
     // Count the tracks and add up their lengths for the "17 tracks · 47 min" line.
     let trackCount = 0;
