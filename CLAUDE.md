@@ -60,7 +60,7 @@ Grey, a beginner who is learning to code through this project. That changes how 
 - [x] Custom SMTP for Supabase emails (removes the 2-emails-per-hour limit): a Flipside Gmail account + the branded templates in `supabase/email-templates/`; set up and tested by Grey on 2026-12-09
 - [ ] Paging past 1,000 rows (Supabase sends at most 1,000 per request)
 - [ ] Accurate title capitalization from a second source (e.g. Apple Music)
-- [ ] README: the intro still says "rate it from one to five stars"
+- [x] README brought up to date (2026-12-12): half-star intro, every current feature, how it's built (incl. Supabase, ListenBrainz, fonts), a "where things are" file table, status = Milestones 1–4 done; "Why this exists" and "About this repo" kept in Grey's words
 
 ### Milestone 4: Following (from the "Later" list)
 - [x] Following other users (Follow button, followers / following on profiles) and an activity feed (Feed page)
@@ -133,7 +133,8 @@ Grey, a beginner who is learning to code through this project. That changes how 
   - `favicon.svg` (also the header logo) recolored: orange rim and label on dark brown.
   - The header at 320px still fits (logo 94px; nav ends at the 16px margin with 13px to spare).
 - First real account: @greyelliott40, signed up on the live site on 2026-12-09 (the sign-up trigger saved the username). As of that day the real database had no reviews, lists, follows or song ratings yet: those features have only been tested with the stand-in database and made-up users.
-- Next step: the remaining "smaller things" (paging past 1,000 rows, title capitals, README). Ask Grey before starting.
+- README.md describes the site for visitors: keep its feature list, "How it's built" and the "Where things are" table in step when pages or shared files are added or renamed. "Why this exists" and "About this repo" are in Grey's own voice: only change facts there, not his wording.
+- Next step: the remaining "smaller things" (paging past 1,000 rows, title capitals). Ask Grey before starting.
 
 ## Decisions log
 - Plain HTML/CSS/JS first so Grey learns the fundamentals before using a framework.
