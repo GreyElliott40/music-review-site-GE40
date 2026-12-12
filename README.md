@@ -46,3 +46,7 @@ This is also a learning project. I'm building it to learn web development from t
 ## Status
 
 ✅ Milestones 1–4 are done and live: accounts, reviews in a real database, public profiles, average ratings, song ratings, lists, following with a feed, and a full design pass. A few smaller improvements are still on the list in `CLAUDE.md`.
+
+## Where it's going
+
+The plan for turning Flipside from a working site into something people actually use lives in [`NEXT-STEPS.md`](NEXT-STEPS.md): real users first, safety before strangers, then features that bring people back, all free until there's a reason to pay.
