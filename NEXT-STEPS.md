@@ -32,10 +32,10 @@ My recommendation: **start with the first and third together.** Win one real gro
 
 1. **Fill it yourself first.** Rate and review 50+ albums and make 3 lists. An empty site feels dead, and your profile becomes the demo you show people.
 2. **Invite 5–10 friends personally**, one message each, not a mass post. Sit next to one or two while they try it, and don't help. Wherever they hesitate is what to fix.
-3. **Add a feedback link** in the footer ("Something broken? Tell me"), using GitHub Issues or a free Google Form.
-4. **Measure with the database you already have,** with no tracking service. A small saved file of SQL queries (`supabase/stats.sql`) answers the weekly questions: how many new accounts, how many reviews this week, and who came back. You run it in the SQL Editor, like the schema.
+3. **Add a feedback link** in the footer ("Something broken? Tell me"), using GitHub Issues or a free Google Form. *(Not for now: Grey's choice, 2026-12-20.)*
+4. **Measure with the database you already have,** with no tracking service. A small saved file of SQL queries (`supabase/stats.sql`) answers the weekly questions: how many new accounts, how many reviews this week, and who came back. You run it in the SQL Editor, like the schema. *(Built 2026-12-20.)*
 5. **Fix the top three problems every week.** Real problems beat roadmap ideas.
-6. **Keep the database awake.** Supabase's free plan pauses a project after 7 days with no activity. Daily users solve that on their own; until then, a free scheduled GitHub Action can "ping" the site once a day.
+6. **Keep the database awake.** Supabase's free plan pauses a project after 7 days with no activity. Daily users solve that on their own; until then, a free scheduled GitHub Action can "ping" the database once a day. *(Built 2026-12-20: `.github/workflows/keep-awake.yml`.)*
 
 ---
 
