@@ -37,7 +37,7 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 | List | `list.html`, `list-page.js` |
 | Log in, sign up, reset password | `login.html`, `login.js`, `reset-password.html`, `reset-password.js` |
 
-Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js`, `listenbrainz.js` and `itunes.js` (album data), and `reviews.js`, `lists.js` and `follows.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`.
+Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js`, `listenbrainz.js` and `itunes.js` (album data), and `reviews.js`, `lists.js` and `follows.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`. `supabase/stats.sql` gives the weekly numbers (new accounts, who came back, albums logged), run by hand in Supabase's SQL Editor, and `.github/workflows/keep-awake.yml` pings the database once a day so Supabase's free plan doesn't pause it.
 
 ## About this repo
 

@@ -1,0 +1,58 @@
+# Keeps Flipside's Supabase database awake.
+#
+# Supabase's free plan pauses a project after 7 days without activity, and
+# then the whole site's accounts, reviews and lists stop working until someone
+# clicks Restore in the dashboard. Once a day, this asks the database for one
+# profile, the same harmless read any visitor's browser makes, so it never
+# goes 7 days without a real query.
+#
+# GitHub runs it for free on its own computers (this repository is public).
+# - Runs: repository → Actions tab → "Keep the database awake".
+# - "Run workflow" on that page runs it right away (to test it).
+# - If Supabase doesn't answer normally, the run fails and GitHub emails you
+#   about the failed run. HTTP 521 = the project is paused: open it in the
+#   Supabase dashboard and click Restore (your data is kept).
+# - GitHub turns off scheduled runs in a public repository after 60 days with
+#   no new commits (it emails a warning first). To turn it back on: Actions tab
+#   → "Keep the database awake" → Enable workflow.
+
+name: Keep the database awake
+
+on:
+  schedule:
+    # Every day at 11:23 UTC. Format: minute hour day-of-month month day-of-week.
+    # (Not on the hour: GitHub is busiest then and may start late or skip.)
+    - cron: "23 11 * * *"
+  # Adds the "Run workflow" button.
+  workflow_dispatch:
+
+# It only talks to Supabase, so it gets no access to this repository.
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Supabase for one profile
+        env:
+          SUPABASE_URL: https://pleyxkcbtjneanhzocug.supabase.co
+          # The PUBLISHABLE key, the same public one that's in supabase.js
+          # (every visitor's browser has it). If it ever changes there, change
+          # it here too. Never put the secret key here.
+          SUPABASE_KEY: sb_publishable_3Kf0h5Yxq9m0c03Zq0dLfA_oq69aXtc
+        run: |
+          # curl makes the web request. --retry tries again (3 times, 30 s
+          # apart) if the network hiccups; --max-time gives up after 30 s.
+          # Only the answer's status code is kept (200 = OK), so the public
+          # log never shows any data.
+          status=$(curl --silent --show-error --output /dev/null \
+            --write-out "%{http_code}" \
+            --retry 3 --retry-delay 30 --retry-all-errors --max-time 30 \
+            --header "apikey: $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
+          echo "Supabase answered HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase didn't answer normally (HTTP $status). 521 means the project is paused: open it in the Supabase dashboard and click Restore."
+            exit 1
+          fi
