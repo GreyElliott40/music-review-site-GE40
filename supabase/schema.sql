@@ -10,6 +10,7 @@
 --               lists + list_items (album lists, ranked or not, public or private)
 --   following: follows (who follows whom; used by the Feed page and profiles)
 --   display names: display_name_format (no leading "@", no hidden characters)
+--   four favorites: favorites (up to 4 albums on a profile) + set_favorites()
 --
 -- Tables:
 --   profiles  one row per user, created automatically at sign-up
@@ -487,8 +488,102 @@ create policy "Users can unfollow as themselves"
   using ((select auth.uid()) = follower_id);
 
 
+-- ============================================================
+-- Four favorites
+-- ============================================================
+-- Up to four albums shown at the top of a profile, in the owner's order.
+-- position (1 to 4) is part of the primary key, so nobody can have more than
+-- four. The album info is saved with them, like reviews and lists.
+create table if not exists public.favorites (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  position smallint not null
+    constraint favorite_position_range check (position between 1 and 4),
+  album_id uuid not null,
+  title text not null
+    constraint favorite_title_length check (char_length(title) between 1 and 500),
+  artist text not null
+    constraint favorite_artist_length check (char_length(artist) between 1 and 500),
+  year text
+    constraint favorite_year_format check (year ~ '^[0-9]{4}$'),
+  cover_url text
+    constraint favorite_cover_url_source check (cover_url like 'https://coverartarchive.org/%'),
+  created_at timestamptz not null default now(),
+  primary key (user_id, position),
+  constraint album_once_in_favorites unique (user_id, album_id)  -- no album twice
+);
+
+alter table public.favorites enable row level security;
+
+revoke all on public.favorites from anon, authenticated;
+grant select on public.favorites to anon, authenticated;
+grant insert, update, delete on public.favorites to authenticated;
+
+-- Anyone reads (favorites are on public profiles); only you change yours.
+drop policy if exists "Favorites are readable by everyone" on public.favorites;
+create policy "Favorites are readable by everyone"
+  on public.favorites for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Users can add their own favorites" on public.favorites;
+create policy "Users can add their own favorites"
+  on public.favorites for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own favorites" on public.favorites;
+create policy "Users can update their own favorites"
+  on public.favorites for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own favorites" on public.favorites;
+create policy "Users can delete their own favorites"
+  on public.favorites for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Saves ALL of your favorites at once. The profile page sends the whole new
+-- list after every add, remove or move, e.g.
+--   [{"album_id": "...", "title": "...", "artist": "...", "year": "1997", "cover_url": "..."}, ...]
+-- and the order of the list becomes positions 1, 2, 3, 4.
+-- A function runs as ONE transaction: if anything is wrong (a fifth album,
+-- the same album twice, a bad cover address), nothing changes at all, so
+-- your old favorites are never lost halfway through.
+-- "security invoker" = it runs as YOU, so the policies above still apply:
+-- it can only ever delete and add your own rows.
+create or replace function public.set_favorites(new_favorites jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  delete from public.favorites where user_id = (select auth.uid());
+  insert into public.favorites (user_id, position, album_id, title, artist, year, cover_url)
+  select
+    (select auth.uid()),
+    item.n,                                   -- 1st in the list = position 1
+    (item.value ->> 'album_id')::uuid,
+    item.value ->> 'title',
+    item.value ->> 'artist',
+    nullif(item.value ->> 'year', ''),        -- "" → no year
+    nullif(item.value ->> 'cover_url', '')    -- "" → no cover
+  from jsonb_array_elements(new_favorites) with ordinality as item(value, n);
+end;
+$$;
+
+-- Only signed-in users may call it (visitors have no favorites to save).
+revoke execute on function public.set_favorites(jsonb) from public, anon;
+grant execute on function public.set_favorites(jsonb) to authenticated;
+
+-- Tell Supabase's API about the new function right away.
+notify pgrst, 'reload schema';
+
+
 -- ---------- Check ----------
--- The SQL Editor shows the result of this last query: all six tables should
+-- The SQL Editor shows the result of this last query: all seven tables should
 -- say rls_enabled = true, with 4 policies each.
 select
   c.relname as table_name,
@@ -497,5 +592,5 @@ select
     where p.schemaname = 'public' and p.tablename = c.relname) as policies
 from pg_class c
 where c.relnamespace = 'public'::regnamespace
-  and c.relname in ('profiles', 'reviews', 'track_ratings', 'lists', 'list_items', 'follows')
+  and c.relname in ('profiles', 'reviews', 'track_ratings', 'lists', 'list_items', 'follows', 'favorites')
 order by c.relname;

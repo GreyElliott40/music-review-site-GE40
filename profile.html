@@ -77,6 +77,38 @@
       <p class="form-message" id="edit-profile-message" aria-live="polite"></p>
     </form>
 
+    <!-- FOUR FAVORITES: up to four albums, in the owner's order. profile.js fills
+         the row. Visitors see only the filled ones (none = the section stays hidden);
+         on your own profile, empty slots are "+" buttons that open the editor. -->
+    <section class="favorites" id="favorites" hidden aria-labelledby="favorites-heading">
+      <div class="favorites-head">
+        <h2 id="favorites-heading">Favorite albums</h2>
+        <!-- Your own profile only. -->
+        <button type="button" class="link-button favorites-edit-button" id="edit-favorites-button"
+                aria-expanded="false" aria-controls="favorites-editor" hidden>Edit</button>
+      </div>
+      <ol class="favorites-row" id="favorites-row"></ol>
+      <p class="status-message" id="favorites-status" aria-live="polite"></p>
+
+      <!-- THE EDITOR (your own profile): your favorites with ↑ ↓ × buttons, and a
+           search box to add albums. Every change saves right away. -->
+      <div class="favorites-editor" id="favorites-editor" hidden>
+        <ol class="favorites-edit-list" id="favorites-edit-list"></ol>
+        <p class="form-hint" id="favorites-full-note" hidden>You have four favorites. Remove one to add another.</p>
+        <form class="search-form favorites-search" id="favorites-search-form" role="search">
+          <label class="visually-hidden" for="favorites-search-input">Search for an album to add</label>
+          <input type="search" id="favorites-search-input" placeholder="Search albums" autocomplete="off">
+          <button type="submit">Search</button>
+        </form>
+        <p class="status-message" id="favorites-search-status" aria-live="polite"></p>
+        <ol class="favorites-results" id="favorites-results"></ol>
+        <div class="review-actions">
+          <button type="button" class="button button-plain" id="close-favorites-editor">Done</button>
+          <span class="review-message" id="favorites-message" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Only on your own profile. -->
     <p class="owner-note" id="owner-note" hidden>This is your profile: everyone sees it like this. To change a review, open the album.</p>
 
@@ -219,7 +251,8 @@
   <footer class="site-footer" id="site-footer"></footer>
 
   <!-- Shared code first (header/footer, MusicBrainz helpers, reviews), then this page's script.
-       musicbrainz.js is only used for its helpers (fixCapitalization, covers); no requests. -->
+       MusicBrainz, ListenBrainz and Apple are only asked when you search in the
+       favorites picker on your own profile; otherwise musicbrainz.js is just helpers. -->
   <script src="layout.js"></script>
   <!-- Supabase: the client library from a CDN (pinned to one version), then our
        shared client in supabase.js. "integrity" makes the browser refuse the file if
@@ -231,10 +264,15 @@
   <!-- auth.js: who's signed in; fills the header's "Log in" / @username menu. -->
   <script src="auth.js"></script>
   <script src="musicbrainz.js"></script>
+  <!-- For the favorites picker: search + ranking, and Apple's official capitals. -->
+  <script src="listenbrainz.js"></script>
+  <script src="album-search.js"></script>
+  <script src="itunes.js"></script>
   <script src="reviews.js"></script>
   <script src="lists.js"></script>
   <!-- follows.js: Follow button, followers and following. -->
   <script src="follows.js"></script>
+  <script src="favorites.js"></script>
   <script src="profile.js"></script>
 
 </body>
