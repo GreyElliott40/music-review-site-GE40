@@ -60,7 +60,7 @@ Ordered by impact for the effort (S = one session, M = a couple, L = several):
 
 | # | Feature | Size | Why it matters |
 |---|---|---|---|
-| 1 | **Four favorites** on profiles (your top 4 albums, pinned) | S | Instantly says who you are; people screenshot and share it. |
+| 1 | **Four favorites** on profiles (your top 4 albums, pinned) *(built 2026-12-21)* | S | Instantly says who you are; people screenshot and share it. |
 | 2 | **A home page with life:** "Popular on Flipside this week", "New releases" (ListenBrainz has a free fresh-releases endpoint), "Your friends lately" | M | Today the home page is only a search box; this gives a reason to open it with nothing in mind. |
 | 3 | **Diary:** log a listen with a date, including re-listens, and see a calendar of what you played | M–L | The habit loop that made Letterboxd stick. |
 | 4 | **Likes and comments on reviews** | M | Writing a review that gets a reaction is what brings people back. |

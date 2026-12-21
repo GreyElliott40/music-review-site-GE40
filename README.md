@@ -14,7 +14,7 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 - **Album pages** show the cover, artist, release year and tracklist, everyone's average rating, and other people's reviews.
 - **Rate** albums from half a star to five stars, **like** them with a heart, and write a **review** of up to 1,000 characters. You can rate individual songs too.
 - **Lists** like "Top 10 Albums of the Year": ranked or not, public or private.
-- **Profiles** are public, with your stats, a chart of your ratings, every review (sortable and filterable), your lists, and who you follow. You can choose a display name.
+- **Profiles** are public, with your four favorite albums at the top, your stats, a chart of your ratings, every review (sortable and filterable), your lists, and who you follow. You can choose a display name.
 - **Follow** people and see their reviews, ratings, likes and new lists in your **Feed**.
 - **Accounts** use an email and password, with email confirmation and password reset.
 
@@ -22,7 +22,7 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 
 - **Plain HTML, CSS and JavaScript**, with no frameworks and no build tools, so every part of it stays understandable. Each page has its own script, and shared code lives in a few small files.
 - **Album data** comes from free, open sources: the [MusicBrainz](https://musicbrainz.org) API (no key or developer approval needed), the [Cover Art Archive](https://coverartarchive.org) for covers, [ListenBrainz](https://listenbrainz.org) for how many people listen to each album, and Apple's free [iTunes Search API](https://performance-partners.apple.com/search-api) for how album and song titles are officially capitalized.
-- **Accounts and saved data** live in [Supabase](https://supabase.com): sign-ups and log-ins, plus a Postgres database for reviews, song ratings, lists and follows. The database's Row Level Security rules decide who can read and change what, so the only key in the code is the public one. The database setup is in `supabase/schema.sql`.
+- **Accounts and saved data** live in [Supabase](https://supabase.com): sign-ups and log-ins, plus a Postgres database for reviews, song ratings, lists, follows and favorites. The database's Row Level Security rules decide who can read and change what, so the only key in the code is the public one. The database setup is in `supabase/schema.sql`.
 - **The look** is a warm "record store" design, with two open-source fonts stored in the repo: Fraunces for headings and DM Sans for text (both under the SIL Open Font License, see `fonts/`).
 - **Hosting** is GitHub Pages.
 
@@ -30,14 +30,14 @@ Letterboxd turned logging films into a habit and a community, but music doesn't 
 
 | Page | Files |
 |---|---|
-| Search | `index.html`, `script.js` |
+| Search | `index.html`, `script.js` (the search itself is in `album-search.js`, shared with the favorites picker) |
 | Album | `album.html`, `album.js` |
-| Profile (and "My reviews") | `profile.html`, `profile.js`, `my-reviews.html`, `my-reviews.js` |
+| Profile (and "My reviews") | `profile.html`, `profile.js`, `favorites.js`, `my-reviews.html`, `my-reviews.js` |
 | Feed | `feed.html`, `feed.js` |
 | List | `list.html`, `list-page.js` |
 | Log in, sign up, reset password | `login.html`, `login.js`, `reset-password.html`, `reset-password.js` |
 
-Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js`, `listenbrainz.js` and `itunes.js` (album data), and `reviews.js`, `lists.js` and `follows.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`. `supabase/stats.sql` gives the weekly numbers (new accounts, who came back, albums logged), run by hand in Supabase's SQL Editor, and `.github/workflows/keep-awake.yml` pings the database once a day so Supabase's free plan doesn't pause it.
+Shared by every page: `layout.js` (header and footer), `style.css`, `supabase.js` and `auth.js` (accounts), `musicbrainz.js`, `listenbrainz.js`, `itunes.js` and `album-search.js` (album data), and `reviews.js`, `lists.js`, `follows.js` and `favorites.js` (saved data). The sign-up and password emails are in `supabase/email-templates/`. `supabase/stats.sql` gives the weekly numbers (new accounts, who came back, albums logged), run by hand in Supabase's SQL Editor, and `.github/workflows/keep-awake.yml` pings the database once a day so Supabase's free plan doesn't pause it.
 
 ## About this repo
 

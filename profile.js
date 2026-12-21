@@ -5,9 +5,11 @@
    sortable, filterable grid of cards. Anyone can view it, signed in or not.
    On your OWN profile it also offers to add reviews saved in this browser.
    "My reviews" (my-reviews.html) forwards here.
+   It also shows the user's four favorite albums (section 9d).
    Everything users typed (usernames, display names, review text) goes into the
    page with textContent, never innerHTML.
-   This page makes NO MusicBrainz requests.
+   MusicBrainz is only asked when you search in the favorites editor on your
+   own profile; viewing a profile makes no MusicBrainz requests.
    ============================================================ */
 
 
@@ -722,6 +724,405 @@ function showEditNote(text) {
 }
 
 
+/* ---------- 9d. Four favorites ----------
+   A row of up to four covers under the profile's header, in the owner's order.
+   Your own profile also gets an editor: your favorites with ↑ ↓ × buttons, and
+   a search box (the same search as the search page, from album-search.js) to
+   add albums. Every change saves the whole new list at once with
+   saveFavorites() (favorites.js). If saving fails, the old list stays. */
+
+const favoritesSection = document.getElementById("favorites");
+const favoritesRow = document.getElementById("favorites-row");
+const favoritesStatus = document.getElementById("favorites-status");
+const editFavoritesButton = document.getElementById("edit-favorites-button");
+const favoritesEditor = document.getElementById("favorites-editor");
+const favoritesEditList = document.getElementById("favorites-edit-list");
+const favoritesFullNote = document.getElementById("favorites-full-note");
+const favoritesSearchForm = document.getElementById("favorites-search-form");
+const favoritesSearchInput = document.getElementById("favorites-search-input");
+const favoritesSearchButton = favoritesSearchForm.querySelector("button");
+const favoritesSearchStatus = document.getElementById("favorites-search-status");
+const favoritesResults = document.getElementById("favorites-results");
+const favoritesMessage = document.getElementById("favorites-message");
+const FAVORITES_RESULTS_SHOWN = 8; // search results in the editor
+const APPLE_WAIT_MS = 1500;        // adding an album waits this long, at most, for Apple's capitals
+
+let favorites = [];               // this profile's favorites, in order: [{ albumId, title, artist, year, coverUrl }]
+let favoritesBusy = false;        // true while a change is being saved
+let favoritesSearching = false;   // true while a search is running
+let favoritesSearchResults = [];  // the MusicBrainz albums found by the last search
+
+function albumAddress(albumId) {
+  return "album.html?" + new URLSearchParams({ id: albumId });
+}
+
+function showFavoritesMessage(text, kind) {
+  favoritesMessage.textContent = text;
+  favoritesMessage.className = "review-message" + (kind ? " " + kind : "");
+}
+
+// One favorite in the row: cover, title and artist, linking to the album page.
+function createFavoriteTile(album) {
+  const item = document.createElement("li");
+  item.className = "favorite";
+  const link = document.createElement("a");
+  link.className = "favorite-link";
+  link.href = albumAddress(album.albumId);
+  const cover = createCoverFromUrl(album.coverUrl, ""); // musicbrainz.js; "" because the title below says what it is
+  const title = document.createElement("p");
+  title.className = "favorite-title";
+  title.textContent = fixCapitalization(album.title);
+  const artist = document.createElement("p");
+  artist.className = "favorite-artist";
+  artist.textContent = album.artist;
+  link.append(cover, title, artist);
+  item.append(link);
+  return item;
+}
+
+// An empty slot (your own profile only): a "+" that opens the editor's search.
+function createEmptySlot() {
+  const item = document.createElement("li");
+  item.className = "favorite";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "favorite-empty";
+  button.textContent = "+";
+  button.setAttribute("aria-label", "Add a favorite album");
+  button.addEventListener("click", function () { openFavoritesEditor(true); });
+  item.append(button);
+  return item;
+}
+
+// Draws the row: the favorites, plus "+" slots up to four on your own profile.
+// Visitors don't see a section at all if there are no favorites.
+function drawFavoritesRow() {
+  const mine = isMyProfile();
+  favoritesRow.replaceChildren();
+  for (const album of favorites) {
+    favoritesRow.append(createFavoriteTile(album));
+  }
+  if (mine) {
+    for (let slot = favorites.length; slot < FAVORITES_MAX; slot++) {
+      favoritesRow.append(createEmptySlot());
+    }
+  }
+  favoritesSection.hidden = !mine && favorites.length === 0;
+  editFavoritesButton.hidden = !mine;
+  favoritesStatus.classList.remove("error");
+  favoritesStatus.textContent = mine && favorites.length === 0
+    ? "Pick up to four albums that say the most about your taste."
+    : "";
+}
+
+async function loadFavoritesSection() {
+  const loaded = await loadFavorites(profileUser.id); // favorites.js
+  if (loaded === null) {
+    favorites = [];
+    closeFavoritesEditor(false);
+    if (isMyProfile()) {
+      // Tell the owner; visitors simply don't see the section.
+      favoritesRow.replaceChildren();
+      editFavoritesButton.hidden = true;
+      favoritesStatus.textContent = "Your favorites couldn't be loaded. " + lastFavoritesError;
+      favoritesStatus.classList.add("error");
+      favoritesSection.hidden = false;
+    } else {
+      console.warn("Favorites not shown:", lastFavoritesError);
+      favoritesSection.hidden = true;
+    }
+    return;
+  }
+  favorites = loaded;
+  drawFavoritesRow();
+  if (!isMyProfile()) {
+    closeFavoritesEditor(false); // e.g. you logged out while editing
+  } else if (!favoritesEditor.hidden) {
+    drawFavoritesEditor();
+  }
+}
+
+// ----- The editor (your own profile) -----
+
+function openFavoritesEditor(focusSearch) {
+  favoritesEditor.hidden = false;
+  editFavoritesButton.setAttribute("aria-expanded", "true");
+  showFavoritesMessage("", "");
+  drawFavoritesEditor();
+  if (focusSearch && favorites.length < FAVORITES_MAX) {
+    favoritesSearchInput.focus();
+  }
+}
+
+function closeFavoritesEditor(returnFocus) {
+  favoritesEditor.hidden = true;
+  editFavoritesButton.setAttribute("aria-expanded", "false");
+  if (returnFocus) {
+    editFavoritesButton.focus();
+  }
+}
+
+// A small ↑ / ↓ / × button (same look as the ones on ranked lists).
+function createToolButton(symbol, label, action, albumId, disabled, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "list-item-button";
+  button.textContent = symbol;
+  button.setAttribute("aria-label", label);
+  // data-* attributes: our own notes on the element, used to find this
+  // button again after the list is redrawn (to put the keyboard focus back).
+  button.dataset.action = action;
+  button.dataset.albumId = albumId;
+  button.disabled = disabled || favoritesBusy;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+// One favorite in the editor: small cover, "1. Title", artist, and ↑ ↓ ×.
+function createFavoriteEditRow(album, index) {
+  const row = document.createElement("li");
+  row.className = "favorite-edit-row";
+  const shownTitle = fixCapitalization(album.title);
+
+  const text = document.createElement("div");
+  text.className = "favorite-edit-text";
+  const title = document.createElement("p");
+  title.className = "favorite-edit-title";
+  title.textContent = `${index + 1}. ${shownTitle}`;
+  const artist = document.createElement("p");
+  artist.className = "favorite-edit-artist";
+  artist.textContent = album.artist;
+  text.append(title, artist);
+
+  const tools = document.createElement("div");
+  tools.className = "list-item-tools";
+  tools.append(
+    createToolButton("↑", `Move ${shownTitle} up`, "up", album.albumId, index === 0,
+      function () { moveFavorite(index, -1); }),
+    createToolButton("↓", `Move ${shownTitle} down`, "down", album.albumId, index === favorites.length - 1,
+      function () { moveFavorite(index, 1); }),
+    createToolButton("×", `Remove ${shownTitle} from favorites`, "remove", album.albumId, false,
+      function () { removeFavorite(index); })
+  );
+
+  row.append(createCoverFromUrl(album.coverUrl, ""), text, tools);
+  return row;
+}
+
+function drawFavoritesEditor() {
+  favoritesEditList.replaceChildren();
+  favorites.forEach(function (album, index) {
+    favoritesEditList.append(createFavoriteEditRow(album, index));
+  });
+  // Four already: no search box, just a note.
+  const full = favorites.length >= FAVORITES_MAX;
+  favoritesFullNote.hidden = !full;
+  favoritesSearchForm.hidden = full;
+  favoritesSearchStatus.hidden = full;
+  favoritesResults.hidden = full;
+  drawFavoritesResults();
+}
+
+// While a change is being saved, every button in the editor waits.
+function disableFavoritesButtons() {
+  for (const button of favoritesEditor.querySelectorAll(".list-item-button, .favorite-add")) {
+    button.disabled = true;
+  }
+}
+
+// Saves a new list of favorites. If it works, it becomes the list on screen;
+// if not, the old list stays and the reason is shown. Returns true / false.
+async function changeFavorites(newList) {
+  favoritesBusy = true;
+  disableFavoritesButtons();
+  showFavoritesMessage("Saving...", "");
+  const saved = await saveFavorites(newList); // favorites.js
+  favoritesBusy = false;
+  if (saved) {
+    favorites = newList;
+    showFavoritesMessage("Saved ✓", "success");
+  } else {
+    showFavoritesMessage("Not saved. " + lastFavoritesError, "error");
+  }
+  drawFavoritesRow();
+  drawFavoritesEditor();
+  return saved;
+}
+
+// Puts the keyboard focus on one album's ↑ / ↓ / × button after a redraw
+// (the old buttons were replaced, so the focus would otherwise be lost).
+function focusToolButton(albumId, actions) {
+  for (const action of actions) {
+    const button = favoritesEditList.querySelector(`[data-album-id="${albumId}"][data-action="${action}"]`);
+    if (button && !button.disabled) {
+      button.focus();
+      return;
+    }
+  }
+}
+
+async function moveFavorite(index, step) {
+  if (favoritesBusy) return;
+  // slice() makes a copy, so the list on screen only changes if saving works.
+  const newList = favorites.slice();
+  const other = index + step;
+  const moving = newList[index];
+  newList[index] = newList[other];
+  newList[other] = moving;
+  await changeFavorites(newList);
+  // Keep the focus on the album that moved: the same arrow if it can go
+  // further, otherwise the other one.
+  focusToolButton(moving.albumId, step < 0 ? ["up", "down"] : ["down", "up"]);
+}
+
+async function removeFavorite(index) {
+  if (favoritesBusy) return;
+  const removed = favorites[index];
+  // filter() keeps every album except the removed one.
+  const newList = favorites.filter(function (album) { return album !== removed; });
+  const saved = await changeFavorites(newList);
+  if (!saved) {
+    focusToolButton(removed.albumId, ["remove"]);
+  } else if (favorites[index]) {
+    focusToolButton(favorites[index].albumId, ["remove"]); // the album that took its place
+  } else if (favorites.length > 0) {
+    focusToolButton(favorites[favorites.length - 1].albumId, ["remove"]);
+  } else {
+    favoritesSearchInput.focus();
+  }
+}
+
+// ----- Searching for albums to add -----
+
+// One search result: small cover, title, "Artist · 1997", and an Add button
+// ("Added ✓" if it's already a favorite).
+function createResultRow(album) {
+  const row = document.createElement("li");
+  row.className = "favorite-edit-row";
+  const shownTitle = fixCapitalization(album.title);
+
+  const cover = createCoverImage(album, 250); // musicbrainz.js
+  cover.alt = "";
+  if (cover.tagName === "IMG") cover.loading = "lazy";
+
+  const text = document.createElement("div");
+  text.className = "favorite-edit-text";
+  const title = document.createElement("p");
+  title.className = "favorite-edit-title";
+  title.textContent = shownTitle;
+  const meta = document.createElement("p");
+  meta.className = "favorite-edit-artist";
+  const year = (album["first-release-date"] || "").slice(0, 4);
+  meta.textContent = getArtistName(album) + (year ? " · " + year : "");
+  text.append(title, meta);
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "button button-plain favorite-add";
+  const alreadyAdded = favorites.some(function (favorite) { return favorite.albumId === album.id; });
+  button.textContent = alreadyAdded ? "Added ✓" : "Add";
+  button.setAttribute("aria-label", alreadyAdded ? `${shownTitle} is a favorite` : `Add ${shownTitle} to favorites`);
+  button.disabled = alreadyAdded || favoritesBusy || favorites.length >= FAVORITES_MAX;
+  button.addEventListener("click", function () { addFavorite(album); });
+
+  row.append(cover, text, button);
+  return row;
+}
+
+function drawFavoritesResults() {
+  favoritesResults.replaceChildren();
+  for (const album of favoritesSearchResults) {
+    favoritesResults.append(createResultRow(album));
+  }
+}
+
+function setSearchStatus(text, isError) {
+  favoritesSearchStatus.textContent = text;
+  favoritesSearchStatus.classList.toggle("error", Boolean(isError));
+}
+
+// The same steps as the search page: every word must match; if nothing does,
+// accept albums with only some of the words; then rank by match + popularity.
+async function searchForFavorites(text) {
+  favoritesSearching = true;
+  favoritesSearchButton.disabled = true;
+  favoritesSearchResults = [];
+  drawFavoritesResults();
+  setSearchStatus("Searching...");
+  try {
+    let albums = await searchAlbums(text, true); // album-search.js
+    let closeMatches = false;
+    if (albums.length === 0) {
+      setSearchStatus("No exact matches. Looking for close matches...");
+      albums = await searchAlbums(text, false);
+      closeMatches = true;
+    }
+    if (albums.length === 0) {
+      setSearchStatus(`No albums found for "${text}". Try different words.`);
+      return;
+    }
+    favoritesSearchResults = await rankResults(albums, text, FAVORITES_RESULTS_SHOWN); // album-search.js
+    setSearchStatus(closeMatches ? `No exact matches for "${text}". Here are the closest matches:` : "");
+    drawFavoritesResults();
+  } catch (error) {
+    console.error(error);
+    setSearchStatus("Sorry, the search didn't work. MusicBrainz may be busy. Wait a few seconds and try again.", true);
+  } finally {
+    favoritesSearching = false;
+    favoritesSearchButton.disabled = false;
+  }
+}
+
+async function addFavorite(album) {
+  if (favoritesBusy || favorites.length >= FAVORITES_MAX) return;
+  favoritesBusy = true;
+  disableFavoritesButtons();
+  showFavoritesMessage("Saving...", "");
+
+  // Apple's official capitals, like on the album page (itunes.js). Wait at most
+  // 1.5 seconds: Promise.race takes whichever finishes first, Apple or the timer.
+  const artist = getArtistName(album);
+  const apple = await Promise.race([
+    fetchAppleTitles(album.id, artist, album.title),
+    new Promise(function (resolve) { setTimeout(function () { resolve(null); }, APPLE_WAIT_MS); }),
+  ]);
+  const title = (apple && appleCapitalsFor(album.title, [apple.albumTitle])) || album.title;
+
+  const saved = await changeFavorites(favorites.concat([{
+    albumId: album.id,
+    title: title,
+    artist: artist,
+    year: (album["first-release-date"] || "").slice(0, 4), // "" if unknown
+    coverUrl: getCoverUrl(album.id, 250),                   // musicbrainz.js
+  }]));
+  // Next: search again, or Done once there are four.
+  if (saved && favorites.length >= FAVORITES_MAX) {
+    document.getElementById("close-favorites-editor").focus();
+  } else {
+    favoritesSearchInput.focus();
+  }
+}
+
+favoritesSearchForm.addEventListener("submit", function (event) {
+  event.preventDefault(); // stay on this page
+  const text = favoritesSearchInput.value.trim();
+  if (text === "" || favoritesSearching) return;
+  searchForFavorites(text);
+});
+
+editFavoritesButton.addEventListener("click", function () {
+  if (favoritesEditor.hidden) {
+    openFavoritesEditor(false);
+  } else {
+    closeFavoritesEditor(false);
+  }
+});
+
+document.getElementById("close-favorites-editor").addEventListener("click", function () {
+  closeFavoritesEditor(true);
+});
+
+
 /* ---------- 10. Load the page ---------- */
 function hideEverything() {
   profileHeader.hidden = true;
@@ -733,6 +1134,7 @@ function hideEverything() {
   followArea.hidden = true;
   editProfileArea.hidden = true;
   editProfileForm.hidden = true;
+  favoritesSection.hidden = true;
   ownerNote.hidden = true;
   notFound.hidden = true;
   signedOutPanel.hidden = true;
@@ -802,6 +1204,7 @@ async function loadPage() {
   }
   loadFollowData(); // section 9b: counts, Follow button, Followers / Following (not awaited: runs alongside)
   drawEditProfile(); // section 9c: "Edit profile" on your own profile
+  loadFavoritesSection(); // section 9d: the four favorites (not awaited)
 
   if (allReviews.length === 0) {
     setStatus("Loading reviews...");
